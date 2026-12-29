@@ -109,6 +109,42 @@
 </div>
 
 <script>
+/* Test hooks, installed before the plugin loads: every message the page posts to its worker, the workers,
+ * the timers the page keeps, and a clock a test may push forward. */
+window.__workerLog = { messages: [], workers: [] }
+window.__timerLog = { intervals: new Set(), timeouts: new Set() }
+;(() => {
+  const ids = new WeakMap(), NativeWorker = window.Worker
+  window.Worker = function (...args) {
+    const w = new NativeWorker(...args), id = window.__workerLog.workers.length
+    window.__workerLog.workers.push({ id, terminated: false }); ids.set(w, id); return w
+  }
+  const post = NativeWorker.prototype.postMessage, term = NativeWorker.prototype.terminate
+  NativeWorker.prototype.postMessage = function (message, ...rest) {
+    const entry = { worker: ids.get(this) ?? null, type: message && typeof message === 'object' && 'type' in message ? message.type : String(message) }
+    entry.args = entry.type === 'init' ? null : message && message.args !== undefined ? message.args : null
+    try { window.__workerLog.messages.push(entry) } catch {}
+    return post.call(this, message, ...rest)
+  }
+  NativeWorker.prototype.terminate = function (...rest) {
+    const w = window.__workerLog.workers[ids.get(this) ?? -1]; if (w) w.terminated = true
+    return term.apply(this, rest)
+  }
+  const setI = window.setInterval.bind(window), clearI = window.clearInterval.bind(window)
+  const setT = window.setTimeout.bind(window), clearT = window.clearTimeout.bind(window)
+  window.setInterval = (fn, ms, ...args) => { const id = setI(fn, ms, ...args); window.__timerLog.intervals.add(id); return id }
+  window.clearInterval = id => { window.__timerLog.intervals.delete(id); return clearI(id) }
+  window.setTimeout = (fn, ms, ...args) => {
+    let id = 0
+    const wrapped = typeof fn === 'function' ? (...a) => { window.__timerLog.timeouts.delete(id); return fn(...a) } : fn
+    id = setT(wrapped, ms, ...args); window.__timerLog.timeouts.add(id); return id
+  }
+  window.clearTimeout = id => { window.__timerLog.timeouts.delete(id); return clearT(id) }
+  const nativeNow = performance.now.bind(performance)
+  try { Object.defineProperty(performance, 'now', { configurable: true, value: () => nativeNow() + (window.__clockSkew || 0) }) } catch {}
+})()
+window.__advanceClock = ms => { window.__clockSkew = (window.__clockSkew || 0) + ms }
+
 /* The stand-in window: URL parameters, a small plugin host and stubbed imports. */
 const q = new URLSearchParams(location.search)
 const mode = q.get('mode') === 'light' ? 'light' : 'dark'
@@ -138,8 +174,17 @@ if (chat) {
   ].join('\n')
 }
 
+/* What a test may change: the active subagents, the quota answer, the stats answer. */
+window.__hostTest = window.__hostTest || {}
+if (!window.__hostTest.stats) window.__hostTest.stats = { cpu_percent: 18 }
 window.hermesDesktop = {
-  api: async ({ path }) => path === '/api/system/stats' ? { cpu_percent: 18 } : null
+  api: async ({ path }) => {
+    const t = window.__hostTest
+    if (path !== '/api/system/stats') return null
+    t.calls ||= {}; t.calls.stats = (t.calls.stats || 0) + 1
+    if (t.statsError) throw new Error('stats failed')
+    return t.stats ?? null
+  }
 }
 
 const SDKMOD = `
@@ -151,7 +196,7 @@ export function atom(initial) {
   return { get: () => value, set: v => { value = v; for (const fn of subs) { try { fn(value) } catch {} } }, subscribe: fn => { subs.add(fn); return () => subs.delete(fn) } }
 }
 const events = new Map()
-export function emit(type, payload) { for (const fn of events.get(type) || []) { try { fn(payload) } catch {} } }
+export function emit(type, payload, sessionId) { const event = { type, session_id: sessionId ?? '', payload }; for (const fn of events.get(type) || []) { try { fn(event) } catch {} } }
 const a = v => atom(v)
 export const host = {
   state: {
@@ -160,8 +205,16 @@ export const host = {
     focusedUsage: a(null), model: a(''), cwd: a(''), viewport: a({ width: innerWidth, height: innerHeight, narrow: false })
   },
   request: async (method, params = {}) => {
-    if (method === 'delegation.status') return { active: [] }
-    if (method === 'cli.exec') throw new Error('no quota plugin')
+    const t = window.__hostTest || {}
+    if (method === 'delegation.status') {
+      if (t.delegationError) throw new Error('gateway unavailable')
+      return { active: (t.active || []).slice(), paused: false, max_spawn_depth: 2, max_concurrent_children: 4 }
+    }
+    if (method === 'cli.exec') {
+      t.calls ||= {}; t.calls.quota = (t.calls.quota || 0) + 1
+      if (t.cliError) throw new Error('cli.exec failed')
+      return t.cli ?? { blocked: false, code: 0, output: JSON.stringify({ providers: {} }) }
+    }
     return {}
   },
   onEvent(type, fn) { const set = events.get(type) || new Set(); events.set(type, set); set.add(fn); return () => set.delete(fn) },
@@ -183,13 +236,12 @@ import plugin from '../desktop/plugin.js'
 import { THEMES_AREA, emit } from '@hermes/plugin-sdk'
 
 const root = document.documentElement
-const dark = root.classList.contains('dark')
 const themeStyle = document.createElement('style')
 document.head.appendChild(themeStyle)
 
 function applyTheme(theme) {
   if (!theme) return
-  const c = (dark ? theme.darkColors : theme.colors) || theme.colors || {}
+  const c = (root.classList.contains('dark') ? theme.darkColors : theme.colors) || theme.colors || {}
   const mid = c.midground || c.ring || c.primary
   const seeds = {
     '--theme-foreground': c.foreground, '--theme-primary': c.primary, '--theme-secondary': c.secondary, '--theme-accent-soft': c.accent,
@@ -206,6 +258,8 @@ function applyTheme(theme) {
 
 const contributions = {}
 const disposers = []
+// The app repaints its theme seeds on a colour mode change; this stands in for that, before the plugin's own observer.
+new MutationObserver(() => { const t = contributions.guney?.data; if (t) applyTheme(t) }).observe(root, { attributes: true, attributeFilter: ['class'] })
 const ctx = {
   register(c) { contributions[c.id] = c; if (c.area === THEMES_AREA) applyTheme(c.data); return () => { delete contributions[c.id] } },
   onDispose(fn) { if (typeof fn === 'function') disposers.push(fn) },

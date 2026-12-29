@@ -79,6 +79,8 @@ function talk() {
   return talking
 }
 const draft = () => [...document.querySelectorAll(FIELD)].some(e => /[^\s\u200b\ufeff]/.test(e.textContent) && seenAt(e))
+// Is there something in the message box of this chat? Enter and the button only send when there is.
+const typed = el => { const field = el?.closest?.(SURFACE)?.querySelector(FIELD); return !!field && /[^\s\u200b\ufeff]/.test(field.textContent || '') }
 // Where the greeting of an empty chat stands.
 function words() {
   const all = [...document.querySelectorAll('[data-chat-landing="true"] [data-slot="composer-dock"] :is(h1, h2, p)')].slice(0, 2).map(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() }).filter(r => r.width > 20)
@@ -196,11 +198,30 @@ function weather(ctx) {
   ctx.onDispose(atomSub(busyAtom, onBusy))
   try { if (busyAtom?.get) onBusy(busyAtom.get()) } catch {}
 
-  /* Approval and clarify cards */
-  let openAsk = 0
-  const askDelta = d => { openAsk = Math.max(0, openAsk + d); say({ ask: openAsk > 0 ? 1 : 0 }) }
-  for (const type of ['approval.request', 'clarify.request']) { try { ctx.onEvent(type, () => askDelta(1)) } catch {} }
-  for (const type of ['approval.settled', 'clarify.settled']) { try { ctx.onEvent(type, () => askDelta(-1)) } catch {} }
+  /* Approval and clarify cards: one per prompt, and only for the chat in front. A settled event removes its own prompt;
+   * the card in the DOM is a second source, for a request whose event was missed. */
+  const asks = new Map()      // "approval:<prompt_id>" -> runtime session id, or '' when the event names none
+  let askSep = 0
+  const inFront = () => { try { return host.state?.focusedSessionId?.get?.() ?? host.state?.activeSessionId?.get?.() ?? null } catch { return null } }
+  const cardUp = () => !!document.querySelector('[data-slot="tool-approval-card"]')
+  const askNow = () => {
+    const front = inFront(); let open = false
+    for (const session of asks.values()) if (!front || !session || session === front) { open = true; break }
+    say({ ask: open || cardUp() ? 1 : 0 })
+  }
+  for (const kind of ['approval', 'clarify']) {
+    try { ctx.onEvent(`${kind}.request`, e => {
+      const ev = e && typeof e === 'object' ? e : {}, p = ev.payload ?? ev, id = p?.prompt_id ?? p?.request_id
+      asks.set(id != null ? `${kind}:${id}` : `${kind}:?${++askSep}`, typeof ev.session_id === 'string' ? ev.session_id : '')
+      askNow()
+    }) } catch {}
+    try { ctx.onEvent(`${kind}.settled`, e => {
+      const ev = e && typeof e === 'object' ? e : {}, p = ev.payload ?? ev, id = p?.prompt_id ?? p?.request_id
+      if (id != null) asks.delete(`${kind}:${id}`)
+      askNow()
+    }) } catch {}
+  }
+  ctx.onDispose(atomSub(host.state?.focusedSessionId, () => askNow()))
 
   /* Running subagents: delegation.status at the start and after reconnects, then the subagent events */
   let counting = false, again = false, cancelSoon = null
@@ -225,8 +246,8 @@ function weather(ctx) {
 
   /* A message of your own: Enter or the button in a message box, and then the chat in front starts to wait. One of each. */
   let pressed = 0
-  ctx.addEventListener(window, 'keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target instanceof Element && e.target.closest(SURFACE)) pressed = performance.now() }, true)
-  ctx.addEventListener(window, 'pointerdown', e => { if (e.target instanceof Element && e.button === 0 && e.target.closest('.portal-composer-send, .composer-send-label, [data-slot="composer-root"] button[type="submit"]')) pressed = performance.now() }, true)
+  ctx.addEventListener(window, 'keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.target instanceof Element && typed(e.target)) pressed = performance.now() }, true)
+  ctx.addEventListener(window, 'pointerdown', e => { if (e.target instanceof Element && e.button === 0 && typed(e.target) && e.target.closest('.portal-composer-send, .composer-send-label, [data-slot="composer-root"] button[type="submit"]')) pressed = performance.now() }, true)
   let waiting = Boolean(host.state?.awaitingResponse?.get?.())
   ctx.onDispose(atomSub(host.state?.awaitingResponse, on => {
     const fresh = on && !waiting; waiting = Boolean(on)
@@ -238,6 +259,7 @@ function weather(ctx) {
   let session = null
   try { session = host.state?.focusedStoredSessionId?.get?.() ?? host.state?.activeSessionId?.get?.() ?? null } catch {}
   const syncSession = () => {
+    askNow()
     let next = null
     try { next = host.state?.focusedStoredSessionId?.get?.() ?? host.state?.activeSessionId?.get?.() ?? null } catch {}
     if (next === session) return
@@ -265,7 +287,7 @@ function weather(ctx) {
   const poll = async () => {
     if (!stage || document.hidden) return
     const n = performance.now()
-    try { const card = !!document.querySelector('[data-slot="tool-approval-card"]'); const ask = openAsk > 0 || card ? 1 : 0; if (ask !== seen.ask) say({ ask }) } catch {}
+    try { askNow() } catch {}
     if (awake && !reading && n >= nextLoad) {
       reading = true; nextLoad = n + 15000
       const stats = await read('/api/system/stats'); reading = false
@@ -302,6 +324,7 @@ function weather(ctx) {
   const stop = () => {
     if (later) { later(); later = null }
     if (cancelSoon) { cancelSoon(); cancelSoon = null }
+    if (cancelTurn) { cancelTurn(); cancelTurn = null }
     stage?.stop(); stage = null
     root.removeAttribute('data-guney-busy'); root.removeAttribute('data-guney-turn')
   }
