@@ -10,7 +10,6 @@ def leaf_color(seed=0, evergreen=False):
     if evergreen: return ('leaf', 3.2 if west() else 2.7, 2.6)
     if west():
         if seed % 9 == 0: return ('bloom', 5.0 + .2 * (seed % 2), 2.9)      # a wild cherry or redbud among the green
-        if seed % 13 == 0: return ('cream', 10.4, 2.5)
         return ('spring', 4.8 + .25 * (seed % 3), 3.0)
     if season() == 'summer': return ('green', 5.3 + .25 * (seed % 3), 3.0)
     pal = [('gold', 4.8), ('ember', 4.6), ('gold', 4.4), ('ember', 4.2), ('gold', 5.0), ('ember', 4.8), ('gold', 4.3)]

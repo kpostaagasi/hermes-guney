@@ -137,15 +137,61 @@ def _leaf_drift(s, lawns, paved, r, ax, ay, mat, count, rx=19, ry=7):
                     col = pal[(i + j) % len(pal)]; s.put(X + i, Y + j, col[1] + r.uniform(-.25, .25), col[0], 0, .65)
 
 
+def _bloom(s, lawns, r, x, y, mat, tone):
+    """A small upright flower: a two-pixel cup of petals with a lit edge, a shaded lower petal, a stem and a leaf."""
+    if not (1 <= x < W - 2 and 4 <= y < H - 3) or not lawns[y, x]: return
+    if lawns[y + 3, x + 1]: s.put(x + 1, y + 3, 5.4, 'spring', 0, .35)
+    if r.random() < .45 and lawns[y + 2, x - 1]: s.put(x - 1, y + 2, 4.4, 'green', 0, .4)
+    s.put(x, y, tone + 1.1, mat, 0, .82); s.put(x + 1, y, tone + .2, mat, 0, .76)
+    s.put(x, y + 1, tone - .35, mat, 0, .7); s.put(x + 1, y + 1, tone - 1.1, mat, 0, .62)
+
+
+def _spring_drift(s, lawns, r, cx, cy, rx, ry, col, seed, dense=.75, accent=None, fringe=True):
+    """One colour in an irregular mound of leaves: a full, clean bed of flowers rather than dots sprinkled on grass."""
+    mat, tone = col
+    for Y in range(int(cy - ry * 1.45) - 1, int(cy + ry * 1.45) + 2):
+        for X in range(int(cx - rx * 1.30) - 1, int(cx + rx * 1.30) + 2):
+            if not (0 <= X < W and 0 <= Y < H) or not lawns[Y, X] or s.m[Y, X] != M['grass']: continue
+            nx, ny = (X - cx) / rx, (Y - cy) / ry; d = nx * nx + ny * ny
+            wob = .14 * (n1(X / 3.3, Y / 2.4, seed) - .5) + .10 * (n1(X / 7.1, Y / 4.1, seed + 5) - .5)
+            if d > 1.45: continue
+            if fringe and d > .80 and d < 1.10 + wob: s.put(X, Y, s.a[Y, X] - .65, 'grass', 0, .3)
+            if d <= .93 + wob:
+                v = max(0., 1 - d / .96); t = 4.9 + 1.9 * v + 1.0 * (n1(X / 1.9, Y / 1.4, seed + 3) - .5) + .4 * (n1(X / 5.0, Y / 3.4, seed + 11) - .5)
+                s.put(X, Y, t, 'green', 0, .5)
+                if n1(X / 2.0, Y / 1.8, seed + 7) > .64: s.put(X, Y, t + 1.15, 'spring', 0, .42)      # sunlit leaf tips
+    for k in range(max(2, int(rx * ry * dense / 4.2))):
+        a = r.uniform(0, 2 * math.pi); rad = math.sqrt(r.uniform(0, 1)) * .78
+        bx, by = cx + math.cos(a) * rad * rx, cy + math.sin(a) * rad * ry
+        use_accent = accent is not None and r.random() < .16; m2, t2 = accent if use_accent else (mat, tone)
+        for _ in range(int(r.integers(3, 7))):
+            fx = int(round(bx + r.normal(0, 2.2))); fy = int(round(by + r.normal(0, 1.15)))
+            if .5 < fy < H - 5 and 2 < fx < W - 3 and lawns[fy, fx] and s.m[fy, fx] in (M['green'], M['spring'], M['grass'], M['bloom'], M['red'], M['white'], M['gold']):
+                _bloom(s, lawns, r, fx, fy, m2, t2 + r.uniform(-.35, .45))
+
+
 def season_dress(s, land, paved):
     """Flowers of spring, daisies of summer, fallen leaves of autumn: after the ground and under the trees."""
     r = np.random.default_rng(4242); lawns = land & ~paved & (yy > 298) & (yy < 412) & (s.deep >= 104)
     if season() == 'spring':
-        paints = [('red', 10.2), ('cream', 11.2), ('bloom', 10.0), ('gold', 10.0), ('white', 12.2)]
-        rx, ry = (lambda r, ring: int(6.5 + ring * .42 + r.integers(0, 2))), (lambda r, ring: max(3, int((6.5 + ring * .42) * r.uniform(.34, .44))))
-        _ring_beds(s, lawns, r, paints, 9, rx, ry, 2, True)
-        _outer_beds.done = []; _outer_beds(s, lawns, r, paints, 3, lambda r: int(r.integers(7, 11)), lambda r: max(3, int(r.uniform(2.8, 3.8))), 2, True)
-        for (a_, q_, mat_, n_) in ((88, 33, 'bloom', 150), (76.4, 40, 'bloom', 120), (76.5, -31.5, 'bloom', 110)):      # petals under the Judas trees
+        # Cool white and pale lilac in the shade of the two weeping trees, kept clear of their trunks.
+        for (a_, q_, side, sd, col) in ((66.6, 31.6, -1, 31, ('cream', 11.8)), (63.4, -17.6, 1, 37, ('bloom', 10.4))):
+            x, y = see(a_, q_); _spring_drift(s, lawns, r, x + side * 13, y + 2, 15, 4.5, col, sd, .55)
+        # Each end of the bench gets its own colour: red tulips on the left, butter-yellow on the right.
+        _spring_drift(s, lawns, r, 318, 401, 13, 4.9, ('red', 10.2), 41, .78)
+        _spring_drift(s, lawns, r, 406, 399, 9, 3.9, ('gold', 10.3), 43, .72)
+        # Broad single-colour drifts on the open lawn: blush, ivory, red, and gold.
+        placed = []; beds = [(( 0, 0), 0, 0, 0, 0)]
+        for k, (mat_, tone_, acc_, sd) in enumerate((('bloom', 10.4, None, 51), ('cream', 11.3, None, 58), ('red', 10.2, None, 65), ('gold', 10.3, None, 72))):
+            for _ in range(80):
+                x, y = int(r.integers(380, 830)), int(r.integers(330, 396)); rx = int(r.integers(15, 22)); ry = int(r.integers(4, 6))
+                if x - rx - 2 < 0 or x + rx + 3 > W or y - ry * 2 < 0 or y + ry * 2 + 3 > H: continue
+                if lawns[y - ry:y + ry + 1, x - rx:x + rx + 1].mean() < .94: continue
+                if any((x - a) ** 2 / (rx + rx2 + 12) ** 2 + (y - b) ** 2 / (ry + ry2 + 9) ** 2 < 1 for a, b, rx2, ry2 in placed): continue
+                if abs(x - 318) < rx + 26 and abs(y - 401) < 15: continue
+                if abs(x - 406) < rx + 22 and abs(y - 399) < 13: continue
+                placed.append((x, y, rx, ry)); _spring_drift(s, lawns, r, x, y, rx, ry, (mat_, tone_), sd, .78 if mat_ == 'cream' else .68, acc_); break
+        for (a_, q_, mat_, n_) in ((88, 33, 'bloom', 80), (76.4, 40, 'bloom', 70), (76.5, -31.5, 'bloom', 60)):      # petals under the Judas trees
             px, py = see(a_, q_); _leaf_drift(s, lawns, paved, r, px, py, mat_, n_, rx=13, ry=5)
     elif season() == 'summer':
         paints = [('white', 12.4), ('cream', 11.8), ('white', 12.0), ('gold', 11.0)]
@@ -219,6 +265,31 @@ def weeping(s, cx, base, r, h, seed):
     s.wind = None
 
 
+COUPLE_MAN = [
+    "...HHHH....", "..HHHHHH...", "..HHHHHH...", "..HHSSSS...", "..HSSSSS...", "..HSeSeS...", "..HSSSSS...", "..HsSSSs...", "...sSSs....", "...SSSS....",
+    "..CCCCCC...", ".CCLLCCCC..", ".CCCCCCCC..", "CCcCCCCCC..", "CCcCCCCCC..", "CCcCCCCcC..", "CCcCCCCcC..", "CCcCCCCcS..", "CCcCCcCcSS.", "cCcCCcCcS..",
+    "CCcCCCCcC..", ".CCCCCCC...", ".JJJJJJJJ..", "..JJJJJJJ..", "..JJJ..JJ..", "..JJJ..JJ..", "..JJJ..JJ..", "..JJJ..JJ..", "..JJJ..JJ..", "..JJJ..JJ..",
+    "..JJj..jJ..", "..DDD..DD..", "..DDD..DD.."]
+COUPLE_GIRL = [
+    "...HHHH.....", "..HHHHHH....", ".HHhHHhhH...", "HHhHHHHHhHH.", "HHhHSSSSHHH.", "HHhSSSSSSHh.", "HHSSSSeSeSH.", "HHhSSSSSSHH.", "HHhSSSSmSHH.", ".HHhSSSSHH..",
+    ".HHHHHHHH...", "..RRRRRR....", ".RRRYYRRRR..", "RRRRRRRRRRR.", "RRrRRRRRRrR.", "RRrRRRRRRrR.", "RRrRRRRRrRR.", "RRrRRRRRrRR.", "SrRRRRrRRRR.", "sRrRRRrRRRR.",
+    ".RRRRRRRRR..", "..JJJJJJJ...", ".JJJJJJJJJ..", ".JJJ..JJJ...", "..JJJ.JJJ...", "..JJJ.JJJ...", "..JJJ.JJJ...", "..JJJ.JJJ...", "..JJJ.JJJ...", "..JJJ.JJJ...",
+    "..JJj.jJJ...", "..DDD.DDD...", "..DDD.DDD..."]
+COUPLE_KEY = {'.': None, 'H': (2.3, 'ink'), 'h': (4.1, 'ink'), 'k': (5.4, 'ink'), 'S': (11.8, 'brick'), 's': (10.2, 'brick'), 'e': (0.8, 'ink'), 'm': (8.0, 'red'),
+              'C': (4.6, 'slate'), 'c': (3.0, 'slate'), 'L': (6.3, 'slate'), 'R': (7.0, 'cloth'), 'r': (5.4, 'cloth'), 'Q': (8.6, 'cloth'), 'Y': (11.6, 'cream'),
+              'J': (3.1, 'slate'), 'j': (4.8, 'slate'), 'D': (1.0, 'ink')}
+
+
+def seated_couple(s, top_x, top_y):
+    """Two students sitting close on the bench in autumn: a dark-haired young man and a girl with a cloud of black curls, hands touching."""
+    for rows, x0 in ((COUPLE_MAN, top_x), (COUPLE_GIRL, top_x + 10)):
+        for j, row in enumerate(rows):
+            for i, ch in enumerate(row):
+                k = COUPLE_KEY.get(ch)
+                if not k: continue
+                tone, mat = k; s.put(x0 + i, top_y + j, tone, mat, rel=.6 if mat in ('brick', 'cream') else .45)
+
+
 def bench(s, place, x, y, w=52):
     """The bench of whoever lives here: cleared of snow where the cat sleeps, tea at the other end."""
     s.layer = 243; shade_ground(s, x + w / 2 + 4, y + 3, w * .58, 4.5, 1.5); dim = lambda x0, y0, wide, tall, by: [s.put(i, j, s.a[j, i] - by, 'snow', 0, .2) for j in range(y0, y0 + tall) for i in range(x0, x0 + wide) if s.m[j, i] == M['snow'] and (i + j) % 7]
@@ -233,7 +304,21 @@ def bench(s, place, x, y, w=52):
     s.box(x - 1, y - 8, w + 2, 2, 5.6, 'wood', rel=.4); s.box(x, y - 6, w, 1, 2.6, 'wood', rel=.2)
     for px in (x - 1, x + w - 2): s.box(px, y - 17, 3, 2, 4.6, 'iron', rel=.7); s.box(px + 1, y - 15, 1, 4, 3.4, 'iron', rel=.5)
     load(s, x, x + w, y - 25, 3.4, 77); load(s, x + w - 13, x + w - 1, y - 12, 2.6, 78); load(s, x + 17, x + 23, y - 12, 1.1, 79)
-    place['bench'] = [x, y - 12, w]; place['cat'] = [x + 27, y - 9]; place['tea'] = [x + 8, y - 10]
+    place['bench'] = [x, y - 12, w]
+    if season() == 'autumn':
+        for j in range(4):      # a blue and cream checked blanket on the left seat, so the ginger cat has a cool ground to lie on
+            for i in range(21):
+                check = (i // 3 + j) % 3 == 0
+                s.put(x + 2 + i, y - 12 + j, (11.7 - .3 * j) if check else (6.3 - .45 * j), 'white' if check else 'slate', rel=.4)
+        for j in range(1, 5):      # the shallow dent the sleeper makes
+            for i in range(1, 21):
+                if ((i - 10.5) / 10.5) ** 2 + ((j - 2.2) / 2.3) ** 2 <= 1: s.put(x + 1 + i, y - 12 + j, s.a[y - 12 + j, x + 1 + i] - 1.4, 'slate', 0, .3)
+        seated_couple(s, x + 25, y - 33)
+        s.box(x + 52, y - 4, 12, 1, 6.2, 'iron', rel=.7); s.box(x + 52, y - 3, 12, 1, 4.2, 'iron', rel=.5)
+        s.box(x + 54, y - 2, 2, 4, 3.6, 'iron', rel=.4); s.box(x + 60, y - 2, 2, 4, 3.6, 'iron', rel=.4)
+        place['cat'] = [x + 1, y - 9]; place['tea'] = [x + 56, y - 2]
+    else:
+        place['cat'] = [x + 27, y - 9]; place['tea'] = [x + 8, y - 10]
 
 
 def snowman(s, place, cx, y):

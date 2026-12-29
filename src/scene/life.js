@@ -1,7 +1,8 @@
 /* Who lives here. Everything Hermes does shows up as something that could happen on the square anyway:
  * rooms light up, the hall brightens, cars cross the bridge, a student carries a letter over the lawn, the cat gets up when somebody has to answer. */
 function createLife(w) {
-  const { PLACE, want, live, look, now, put, spot, glows, columns, light, room, ink, rand, clamp, mix, smooth, chance, store } = w, { sin, cos, abs, floor, round, min, max, hypot, PI } = Math
+  const { PLACE, want, live, look, now, put, spot, glows, columns, light, room, ink, rand, clamp, mix, smooth, chance, store, seasonNow } = w, { sin, cos, abs, floor, round, min, max, hypot, PI } = Math
+  const seat = () => (PLACE.seats && PLACE.seats[seasonNow()]) || { cat: PLACE.cat, tea: PLACE.tea }
   const M = MATERIALS, SHORE = PLACE.shore, S = { t0: 0, rooms: new Float32Array(128), minute: -1, cat: 'sleep', catAt: 0, wink: 0, ear: 0, tea: -1, cars: [], smoke: [], ferry: null, nextFerry: 6, walkers: [], trails: [], steps: null, sent: 0, nextWalk: 25, bursts: [], nextBurst: 0, flag: -1, tree: null, gulls: [], comet: null, nextComet: 90, slow: 0, lampOn: 0 }
   const HALL = 40, GABLE = 41, MIDDLE = 42, LOWER = 43, CLOCK = 44, PORCH = 45, KIOSK = 46, QUAY = 90, DECK = 91, FERRY = 92, TREE = 93, TORCH = 94
 
@@ -18,7 +19,7 @@ function createLife(w) {
   const SIT = ['.o.......o...', '.oo.....oo...', '.ooosssooo...', 'ooooosooooo..', 'oEeoooooeEo..', 'oEeowwwoeEo..', 'ooowwnwwooo..', '.oowwwwwoo...', '..owwwwwo....', '.osowwwoso...', '.ooowwwooo...', 'osooowoooso..', 'ooooowooooo..', 'osoooooooso..', 'ooooowooooo..', '.wwwo.owww...']
   const TAIL = [[[11, 14], [12, 13], [13, 12], [13, 11], [14, 10], [14, 9]], [[11, 14], [12, 14], [13, 13], [14, 12], [14, 11], [13, 10]], [[11, 14], [12, 13], [12, 12], [12, 11], [13, 10], [12, 9]]]
   const cat = t => {
-    const [x, y] = PLACE.cat, up = want.ask > 0 || S.cat === 'show' && t < S.catAt, was = S.pose; let pose, cells
+    const [x, y] = seat().cat, up = want.ask > 0 || S.cat === 'show' && t < S.catAt, was = S.pose; let pose, cells
     if (up) {
       const shut = t % 5.3 < .14, k = floor(t * 1.6) % 3; pose = `sit${shut}${k}`
       if (pose === was) return
@@ -32,7 +33,7 @@ function createLife(w) {
   }
   const tea = t => {      // six rows of tea in a tulip glass
     const level = clamp(ceil6(live.tea ?? .8), 0, 6); if (level === S.tea) return; S.tea = level
-    const [x, y] = PLACE.tea, shape = [[0, 4], [0, 4], [1, 3], [1, 3], [0, 4], [0, 4], [1, 3]], cells = []
+    const [x, y] = seat().tea, shape = [[0, 4], [0, 4], [1, 3], [1, 3], [0, 4], [0, 4], [1, 3]], cells = []
     shape.forEach(([a, b], j) => { for (let i = a; i <= b; i++) { const full = j >= 7 - level, edge = i === a || i === b; if (full) cells.push([x + i, y - 9 + j, j === 7 - level ? 10.6 : 8.4 - (i === a ? 1.6 : 0), 8.8, M.red, .8, 3, 4, 0, 249]); else if (edge || j === 6) cells.push([x + i, y - 9 + j, 11.6, 12.4, M.white, .6, 1.2, 4, 0, 249]) } })
     for (let i = -1; i < 6; i++) cells.push([x + i, y - 2, 12.6, 13, M.white, .6, 2, 4, 0, 249]); put('tea', cells)
   }
@@ -156,7 +157,7 @@ function createLife(w) {
     if (on > .1) { PLACE.columns.forEach(([x, y, p, long], i) => columns.push([x, y, p * on * (.7 + .3 * chance(i)), long, i % 4 === 3 ? [1, .88, .66] : GOLD])); columns.push([376, 217, .5 * on, 30, [.62, .62, 1]], [469, 214, .32 * on, 16, [.62, .62, 1]]) }
     if (S.ferry && on > .1) for (const d of [5, 12, 19]) columns.unshift([round(S.ferry.x) + d, S.ferry.y + 1, .8 * on, 20, GOLD])
     for (const b of S.bursts) { const a = t - b.at; if (a > 0 && a < 1.4) { columns.unshift([b.x, 214, 1 - a / 1.4, 60, b.hue]); if (glows.length < 4) glows.push([b.x, 330, 190, .7 * (1 - a / 1.4), b.hue.map(v => .5 + .5 * v)]) } }
-    if (S.tree && on > .2) glows.push([S.tree.top[0], HY + 1, 24, .55 * on, [1, .7, .4]]); if (want.ask > 0 && on > .2) glows.push([PLACE.cat[0] + 9, PLACE.cat[1] + 6, 16, .30 + .12 * sin(t * 2.4), [1, .7, .4]])
+    if (S.tree && on > .2) glows.push([S.tree.top[0], HY + 1, 24, .55 * on, [1, .7, .4]]); if (want.ask > 0 && on > .2) glows.push([seat().cat[0] + 9, seat().cat[1] + 6, 16, .30 + .12 * sin(t * 2.4), [1, .7, .4]])
   }
 
   const step = (t, dt) => {

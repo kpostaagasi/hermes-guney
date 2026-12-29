@@ -31,9 +31,9 @@ The calendar picks the drawing: **spring** March–May, **summer** June–August
 
 ![The four seasons on the South Campus](media/seasons.png)
 
-- **Spring**: pink judas trees and white blossom, wisteria over the porch of Hamlin Hall, tulip beds round the square, petals under the trees.
+- **Spring**: pink judas trees and white blossom, wisteria over the porch of Hamlin Hall, drifts of tulips and cream flowers in the grass, petals under the trees.
 - **Summer**: sailing boats on the strait, two café parasols on the half circle in front of Albert Long, white flowers and deep green.
-- **Autumn**: gold and rust on the hillside, leaf drifts under the trees and across the paths, an olive lawn, warmer light.
+- **Autumn**: gold and rust on the hillside, leaf drifts under the trees and across the paths, an olive lawn, warmer light, and two students sharing the bench — a dark-haired young man and a girl with a cloud of black curls — with the cat asleep on a checked blanket beside them.
 - **Winter**: the original snow scene. Snow falls, settles on the message box, leaves footprints, and the snowman stands on the lawn.
 
 ## Install

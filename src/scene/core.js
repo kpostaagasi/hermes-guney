@@ -143,7 +143,7 @@ function createScene(canvas, cfg, tell) {
   const light = (family, on_) => { groups[family] = on_ }
   const groups = new Float32Array(16)
   const room = (id, v) => { const q = clamp(round(v * 255), 0, 255); if (rooms[id * 4] !== q) { rooms[id * 4] = q; roomsNew = true } }; let roomsNew = true
-  const world = { PLACE, want, live, air, look, now, put, spot, glows, columns, light, room, ink, matter, layer, clean, at, rand, clamp, mix, smooth, chance, tell, still: cfg.still, store: cfg.memory || {}, ramp: () => ramp, view: () => [ox, oy, cols, rows], seen: (x, more = 6) => x > ox + want.left * cols + more && x < ox + (1 - want.right) * cols - more, SKY, WATER }
+  const world = { PLACE, want, live, air, seasonNow: () => season, look, now, put, spot, glows, columns, light, room, ink, matter, layer, clean, at, rand, clamp, mix, smooth, chance, tell, still: cfg.still, store: cfg.memory || {}, ramp: () => ramp, view: () => [ox, oy, cols, rows], seen: (x, more = 6) => x > ox + want.left * cols + more && x < ox + (1 - want.right) * cols - more, SKY, WATER }
   const folk = createLife(world)
 
   /* ── snow that falls: one sees it where there is light ── */

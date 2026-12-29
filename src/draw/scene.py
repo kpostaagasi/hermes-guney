@@ -56,11 +56,12 @@ def near_lamp(s, place, x, y):
 if __name__ == '__main__':
     out = Path(sys.argv[1] if len(sys.argv) > 1 else Path(__file__).parents[2] / 'build'); out.mkdir(parents=True, exist_ok=True)
     wanted = sys.argv[2:] or SEASONS
-    parts, place = [], None
+    parts, place, seats = [], None, {}
     for name in SEASONS:
         if name not in wanted: continue
-        s, pl = scene(name); parts.append(s.array())
+        s, pl = scene(name); parts.append(s.array()); seats[name] = {'cat': pl['cat'], 'tea': pl['tea']}
         if name == 'winter': place = pl
+    if place is not None: place['seats'] = seats
     if len(wanted) == len(SEASONS):
         art = np.vstack(parts)
     else:

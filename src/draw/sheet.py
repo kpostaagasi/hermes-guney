@@ -6,7 +6,7 @@ from PIL import Image
 from scipy.ndimage import uniform_filter
 
 W, H = 960, 420
-NAMES = 'snow stone trim slate tile leaf bark wood iron fort pave glow glass far water sky fur red cream brick cloth white bridge led grass spring green bloom gold ember dry'.split()
+NAMES = 'snow stone trim slate tile leaf bark wood iron fort pave glow glass far water sky fur red cream brick cloth white bridge led grass spring green bloom gold ember dry ink'.split()
 M = {name: i for i, name in enumerate(NAMES)}
 SEASON = 'winter'      # winter, spring, summer or autumn: the month the drawing is made for
 
