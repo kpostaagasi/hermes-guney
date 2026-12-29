@@ -15,11 +15,11 @@ const palette = (() => {
   // height of the sun | snow, shade to light | sky, top to rim | glow round the sun | how much a lamp still counts | how much colour is left in things
   const hour = (alt, snow, sky, glow, lamp, hue) => ({ alt, snow: labs(snow), sky: labs(sky), glow: lab(glow), lamp, hue })
   const HOURS = [
-    hour(-15, '#070c22 #13265a #2b4b8c #5a86c6 #a3c6ea #eef6fd', '#050919 #091230 #10204d #1b3169 #34437f #66588f', '#8d6a9a', 1, .55),
+    hour(-15, '#070c22 #13265a #2e4f91 #6690cc #aeccee #f0f7fe', '#050919 #091230 #10204d #1b3169 #34437f #66588f', '#8d6a9a', 1, .55),
     hour(-8, '#0b1235 #21356f #476aad #829fd6 #bccfee #f3f6fd', '#0b1540 #162a63 #2c4789 #5367a3 #8d82b2 #cf9ca6', '#eba08a', .95, .62),
     hour(-2, '#171a42 #3c4079 #7068a6 #ab8fba #e6b9bd #ffe9d6', '#22327a #44539a #7568a8 #b47fa6 #ea9a92 #ffc48f', '#ffb273', .80, .82),
     hour(4, '#223056 #4a679d #8099c4 #b9c0d8 #f0dac8 #fff6e2', '#4a78b6 #7098c6 #9db2d0 #cfc7cf #f4d6b9 #ffe7b6', '#ffe0a0', .56, .95),
-    hour(14, '#2a4766 #4f7ca6 #84aece #b7d5e6 #e2eff6 #fffefa', '#3b80c2 #5f9fd3 #8bbce0 #b4d5ea #d5e7f1 #ebf1f2', '#fff7e4', .38, 1)]
+    hour(14, '#2a4766 #4f7ca6 #84aece #b7d5e6 #e2eff6 #fffefa', '#2a72c4 #4a93d8 #76b3e6 #a5cff0 #cfe6f6 #eef6f8', '#fff7e4', .38, 1)]
   // An evening one can still read dark words on: the light mode after sunset.
   const PALE = hour(0, '#3d4f7e #667cae #93a8d1 #bbcae5 #dce6f3 #f9fbfe', '#6f87bd #899dce #a5b6db #c2cce6 #dcdef0 #f3e6ec', '#f6dde2', .74, .88)
   const NOON = HOURS[4].snow

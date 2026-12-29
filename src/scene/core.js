@@ -145,7 +145,7 @@ function createScene(canvas, cfg, tell) {
     const all_ = live.fall * smooth(.4, 2.6, t - birth + (cfg.still ? 9 : 0)); if (all_ < .01 || !sown) return
     const u = flakes.u, n = beams(), calm = 1 - ramp.day * clamp(1.6 - air.fine / .1, 0, 1), cold = ink('snow', 12.5), full = look().full * look().moonAt[3], talk = clamp((1 - live.dim) / .5, 0, 1), c = cfg.cell || 1
     gl.useProgram(flakes.p); gl.uniform2f(u.uGrid, cols, rows); gl.uniform1f(u.uTime, t % 9000); gl.uniform1f(u.uFell, aloft.fell); gl.uniform1f(u.uBlown, aloft.blown); gl.uniform1f(u.uSwing, air.swing); gl.uniform1f(u.uAll, all_); gl.uniform1f(u.uBase, mix(.42 + .14 * full, .92, ramp.day)); gl.uniform3f(u.uHow, air.fine * calm, air.mid * calm, air.big * calm); gl.uniform3fv(u.uCold, cold)
-    if (n) { gl.uniform4fv(u.uBeam, beamAt); gl.uniform3fv(u.uTone, beamInk) } gl.uniform1i(u.uBeams, n); gl.uniform4f(u.uCalm, words ? words[0] : 0, words ? words[1] : 0, words && live.words > .5 ? words[2] + 8 : 0, words ? words[3] + 6 : 0); gl.uniform4f(u.uLines, live.left * cols + (want.lines?.[0] ?? .1) * cols, cols * (want.lines?.[1] ?? .95), 0, want.talk * talk * (want.dark ? 1 : .5))
+    if (n) { gl.uniform4fv(u.uBeam, beamAt); gl.uniform3fv(u.uTone, beamInk) } gl.uniform1i(u.uBeams, n); gl.uniform4f(u.uCalm, words ? words[0] : 0, words ? words[1] : 0, words && live.words > .5 ? words[2] + 8 : 0, words ? words[3] + 6 : 0); gl.uniform4f(u.uLines, cols * (want.lines?.[0] ?? .1), cols * (want.lines?.[1] ?? .95), 0, want.talk * talk * (want.dark ? 1 : .5))
     gl.bindVertexArray(snowField); gl.drawArrays(gl.POINTS, 0, sown)
   }
 
@@ -173,7 +173,7 @@ function createScene(canvas, cfg, tell) {
     if (ink4.length) { gl.useProgram(dots.p); gl.uniform2f(dots.u.uGrid, cols, rows); gl.bindVertexArray(dotField); gl.bindBuffer(gl.ARRAY_BUFFER, dotInk); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(ink4), gl.DYNAMIC_DRAW); gl.drawArrays(gl.POINTS, 0, ink4.length / 8) }
     snowing(t); gl.disable(gl.BLEND)
     const u = last.u; gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cols, rows); gl.useProgram(last.p); on('moving'); gl.uniform1i(u.uTex, UNIT.moving); gl.uniform2f(u.uGrid, cols, rows); gl.uniform1f(u.uDim, live.dim); gl.uniform1f(u.uEmber, min(1, live.ember * 1.22)); gl.uniform1f(u.uPale, want.dark ? 0 : 1); gl.uniform1f(u.uBar, want.bar ? want.bar * rows : 14); gl.uniform3fv(u.uVeil, want.veil)
-    gl.uniform4f(u.uLines, live.left * cols + (want.lines?.[0] ?? 0) * cols, (want.lines?.[1] ?? 1) * cols, 0, want.lines && want.talk ? 1 : 0); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
+    gl.uniform4f(u.uLines, cols * (want.lines?.[0] ?? 0), (want.lines?.[1] ?? 1) * cols, 0, want.lines && want.talk ? 1 : 0); gl.bindVertexArray(quad); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4)
   }
 
   /* ── time goes by ── */

@@ -7,7 +7,7 @@ const QUAD = `#version 300 es
 layout(location=0) in vec2 at; void main() { gl_Position = vec4(at, 0., 1.); }`
 
 const SCENE = HEAD + `
-uniform sampler2D uA, uB, uC, uLut, uNoise, uRooms;
+uniform sampler2D uA, uB, uC, uLut, uNoise, uRooms, uStars;
 uniform ivec2 uGrid, uOrg;
 uniform float uTime, uDay, uDark, uSide, uShine, uFront, uCover, uThick, uDrift, uSwell, uGust, uMist;
 uniform vec3 uSky[6], uGlow, uPole, uCore;
@@ -44,6 +44,7 @@ vec3 heaven(vec2 p, bool mirror) {
     float m = body * smoothstep(.30, .74, dust) * (1. - .55 * lane) * smoothstep(.02, .42, up); c += vec3(.050, .062, .105) * floor(m * 5. + hash(p) * .55) / 5. * uDark * clear_ * (1. - .8 * uMoon.w * (.5 - .5 * cos(uMoon.z * 6.28318)));
   }
   float full = .5 - .5 * cos(uMoon.z * 6.28318);
+  if (uDark > .03 && !mirror && p.y > 0. && p.y < 299.) { vec4 s = texelFetch(uStars, ivec2(clamp(p.x, 0., 959.), p.y), 0); if (s.a > 0.) { float ph = s.a * 255.; c += s.rgb * (.80 + .20 * sin(uTime * (.7 + fract(ph * .37) * 2.1) + ph * 2.4)) * uDark * clear_ * (1. - .35 * uMoon.w * full); } }
   if (uMoon.w > .01) {
     vec2 d = p - floor(uMoon.xy); float r = length(d), R = 10.5, a = uMoon.z * 6.28318;
     float ring = (exp(-r / 11.) * 1.2 + exp(-r / 46.) * .42) * full * uMoon.w * mix(.3, 1., uDark) * mix(.4, 1., clear_); c += vec3(.36, .49, .74) * floor(ring * 34. + .5) / 34. * .42;

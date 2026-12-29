@@ -16,8 +16,21 @@ def scene():
     square.growth(s, place); square.front(s, place)
     s.layer = 245; x, y = 401, 407; ahead = K / (y - RIM); near_lamp(s, place, x, y); square.shine(s, place)
     hub = see(*square.HUB[:2]); place.update(frame=[332, 828], hub=[round(hub[0]), round(hub[1])], stand=366, dawn=112, shore=strait.SHORE)
+    place['tree'] = new_year(hub[0], hub[1] + 2)
     place['star'] = [[[round(v, 1) for v in see(*p)] for p in path] for path in square.STAR]; place['walk'] = [[round(v, 1) for v in see(*p)] for p in square.WALK]; place['road'] = [[round(v, 1) for v in see(*p)] for p in square.ROAD]; del place['lit']
     return s, place
+
+
+def new_year(cx, base):
+    """The tree that stands in the middle of the square around the turn of the year: its cells, its bulbs and its star."""
+    from green import spruce
+    t = Sheet(); t.layer = layer(68); cx, base = int(round(cx)), int(round(base)); top = base - 47; spruce(t, cx, base, top, 17, 77); t.box(cx - 3, base - 3, 6, 4, 7.4, 'red', rel=.5); cells, bulbs = [], []
+    for y, x in zip(*np.nonzero(t.deep)):
+        low = (y - top) / (base - top); a, b = t.a[y, x], t.b[y, x]; cells.append([int(x), int(y), round(float(a), 1), round(float(b), 1), int(t.m[y, x]), round(float(t.rel[y, x]), 1), round(float(1.1 + 2.2 * low), 1), 1, 0, int(t.layer)])
+    for k in range(8):      # the string of lights winds round it
+        y = top + 7 + k * 4.9; half = 15.5 * ((y - top) / 47) ** .9
+        for i in range(2 + k): u = (i + .5) / (2 + k) * 2 - 1; bulbs.append([int(round(cx + u * half)), int(round(y + 1.8 * u * (1 if k % 2 else -1)))])
+    return dict(cells=cells, bulbs=[b for b in bulbs if t.deep[b[1], b[0]]], top=[cx, top - 1])
 
 
 def near_lamp(s, place, x, y):
