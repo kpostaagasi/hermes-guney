@@ -1,0 +1,145 @@
+"""The square itself. Its star of paths follows the footways of OpenStreetMap (© OpenStreetMap contributors), seen from a window of Anderson Hall."""
+from sheet import *
+from green import *
+from halls import load
+
+HUB = (70.05, .1, 7.2)      # metres ahead, metres to the right, radius
+STAR = [[(70, 0), (54.2, 8.9), (29.1, 24.)], [(70, 0), (66.4, 7.9), (39.9, 61.2)], [(70, 0), (72.7, 10.4), (73.2, 62.5)], [(70, 0), (72.6, -34.)], [(70, 0), (86.3, -11.2), (100.2, -12.9)], [(54.2, 8.9), (22.8, 10.8)]]
+WALK = [(101, -21.5), (96, -24.6), (85.7, -28.), (76.2, -32.2), (72.6, -34.), (60, -33.4), (47.4, -32.3), (40, -26)]      # along the edge of the terrace
+ROAD = [(99.4, 75), (99.4, 61.9), (101.2, 20.4), (101.4, 3.3), (100.6, -12.9), (100.9, -21.5)]
+COURT = (97.5, 37., 13.4)      # the half circle in front of the clock
+EDGE = [(0, 372), (289, 352), (390, 330), (461, 314), (512, 302), (524, 297), (960, 292)]
+LAMPS = [      # metres ahead, to the right, family, reach in metres, power
+    (63.6, -4.6, 1, 4.6, 1.), (76.6, 3.6, 1, 4.2, .9), (74.2, -7.4, 1, 3.8, .8), (65.2, 7.4, 1, 4.4, .9),
+    (91.5, -13.6, 2, 4.6, .9), (75.6, 25.5, 2, 4.4, .9), (74.8, -21.5, 2, 4.2, .85), (56.4, 13.4, 2, 4., .9),
+    (97.6, 9.5, 3, 5., .8), (96.4, 23.4, 3, 5., .85), (95.6, 53., 3, 5.4, .9), (83.6, -30.6, 8, 4.6, .8)]
+
+
+def way(points):
+    """How far each cell lies from a path, and how far along it."""
+    dist, along, run = np.full((H, W), 1e9), np.zeros((H, W)), 0.
+    for (a0, r0), (a1, r1) in zip(points, points[1:]):
+        da, dr = a1 - a0, r1 - r0; long = math.hypot(da, dr); t = np.clip(((AHEAD - a0) * da + (RIGHT - r0) * dr) / long ** 2, 0, 1)
+        d = np.hypot(AHEAD - a0 - t * da, RIGHT - r0 - t * dr); near = d < dist; dist = np.where(near, d, dist); along = np.where(near, run + t * long, along); run += long
+    return dist, along
+
+
+def seams(index): return (index != np.roll(index, -1, 0)) | (index != np.roll(index, -1, 1))
+
+
+def ground(s):
+    edge = curve(EDGE, np.arange(W))[None, :]; land = yy >= np.round(edge); wide = noise(RIGHT / 9., AHEAD / 6., 3); fine = noise(RIGHT / 2.7, AHEAD / 2.1, 4)
+    q = flat(9.7 + 1.5 * (wide - .5) + .9 * (fine - .5) - .9 * np.clip((yy - 372) / 48., 0, 1), land, (2, 7), 2); crust = noise(RIGHT / .95, AHEAD / .8, 41); q = q + np.where(crust > .80, 1.1, np.where(crust < .17, -1.2, 0))
+    s.area(land, q, 'snow', 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
+    rough = (noise(RIGHT / 1.1, AHEAD / 1.3, 21) - .5) * .55; hub = np.hypot(AHEAD - HUB[0], RIGHT - HUB[1]); turn = np.arctan2(RIGHT - HUB[1], AHEAD - HUB[0]); paved = np.zeros((H, W), bool); joint = np.zeros((H, W), bool); trod = np.zeros((H, W))
+    for path, half in [(p, 1.5) for p in STAR] + [(WALK, 1.45), (ROAD, 3.1)]:
+        d, along = way(path); on = (d + rough < half) & land; slab = np.floor(along / (1.7 if half < 2 else 3.4)); joint = np.where(on & ~paved, seams(slab), joint); trod = np.where(on & ~paved, 1 - d / half, trod); paved |= on
+    court = (np.hypot(AHEAD - COURT[0], RIGHT - COURT[1]) + rough < COURT[2]) & (AHEAD < 104) & land; joint &= ~court; trod = np.where(court & ~paved, .35, trod); paved |= court
+    apron = (AHEAD > 103) & (AHEAD < 116) & (np.abs(RIGHT) < 20) & land; trod = np.where(apron & ~paved, .2, trod); paved |= apron
+    round_ = hub + rough * .4 < HUB[2]; ring = np.floor(hub / 2.12).astype(int); spoke = np.floor((turn + math.pi) / (2 * math.pi) * np.where(ring < 1, 1, np.where(ring < 2, 8, np.where(ring < 3, 16, 32)))).astype(int); joint = np.where(round_, seams(ring * 100 + spoke), joint); trod = np.where(round_, .8, trod); paved |= round_
+    dust = noise(RIGHT / 1.9, AHEAD / 2.4, 33) * .7 + noise(RIGHT / .7, AHEAD / .9, 34) * .3; quiet = court | (AHEAD > 97.6) & paved; white = paved & (dust > np.where(quiet, .43, .54) + .26 * trod) & ~(round_ & (ring >= 3))
+    tone = 5.7 + 1.5 * (noise(RIGHT / 1.6, AHEAD / 1.6, 35) - .5) + .9 * trod - 1.7 * joint + np.where(round_ & (ring >= 3), 3.4, np.where(round_ & (ring == 1), .9, 0))
+    tone = np.where(quiet, 6.9 + .8 * (noise(RIGHT / 4., AHEAD / 2., 36) - .5) - 1.1 * joint, tone); s.area(paved, np.clip(tone, 2.4, 10), 'pave', 0, .25 + .5 * dust); s.area(white, 8.1 + 2. * (dust - .5), 'snow', 0, .4)
+    up, down = np.roll(paved, 1, 0), np.roll(paved, -1, 0); snow = land & ~paved      # the cut edge beyond a path faces us and lies in shade, the near one catches light
+    s.area(snow & down, 5.9, 'snow', 0, .15); s.area(snow & np.roll(down, -1, 0) & ~down, 11.8, 'snow', 0, .9); s.area(snow & up & ~down, 12.2, 'snow', 0, .9)
+    s.deep = np.where(land, np.clip(250 - 1.2 * AHEAD, 102, 250).astype(int), s.deep); return land, paved
+
+
+def parapet(s):
+    """The low wall one leans on to look at the strait."""
+    for x in range(0, 474):
+        y = curve(EDGE, x + .5); ahead = K / (y - RIM); h = F * 1.05 / ahead; foot, top = int(round(y)), int(round(y - h)); s.layer = layer(ahead); post = x % 34 < 5; top -= 2 * post
+        for j in range(top, foot + 1): s.put(x, j, 6.2 - (1.3 if (x + (j // 2) * 3) % 6 == 0 else 0) - (.9 if j == foot else 0) + .8 * post, 'stone', -.4, .5)
+        s.put(x, top, 11., 'trim', rel=.7)
+        for j in range(2 + int(n1(x / 6., 1.5, 51) > .45)): s.put(x, top - 1 - j, 10.6 + 1.5 * j, 'snow', rel=.7)
+
+
+def lamp(s, place, ahead, right, family, reach, power, tall=3.5):
+    x, y = see(ahead, right); x, y = int(round(x)), int(round(y)); h = int(round(F * tall / ahead)); s.layer = layer(ahead); r = F * .33 / ahead; thick = 2 if ahead < 40 else 1
+    s.box(x - 1, y - 2, 2 + thick, 2, 3.4, 'iron', rel=.6); s.box(x - 2, y, 4 + thick, 1, 7.4, 'snow', rel=.3); s.box(x, y - h, thick, h - 1, 3.8, 'iron', .8, .7); s.box(x - 1, y - h, 2 + thick, 1, 4.4, 'iron', rel=.6)
+    top = y - h - r; cx = x + (thick - 1) / 2; R = int(math.ceil(r)) + 1
+    for j in range(-R, R + 1):
+        for i in range(-R, R + 1 + thick):
+            d = math.hypot(x + i - cx, j)
+            if d <= r + .35: s.put(x + i, top + j, 14. if d < r * .7 else 12.6, 'glow', room=100 + family, dark=9.4)
+    for i in range(-int(r), int(r) + thick): s.put(x + i, top - r - .4, 13., 'snow', rel=.9)
+    place['lamps'].append([round(cx, 1), round(top, 1), round(F * reach * .92 / ahead, 1), round(power * .85, 2), family]); place['lit'].append([ahead, right, tall, reach, power, family])
+
+
+def shine(s, place):
+    """Every lamp lights the ground in metres, not in cells, so the pools lie flat; upright things are lit by how far they stand from the globe."""
+    deep = s.deep.astype(float); grounded = np.abs(deep - np.clip(250 - 1.2 * AHEAD, 102, 250)) < 1.6; a = np.where(grounded, AHEAD, (250 - deep) / 1.2); right = (xx + .5 - X0) * a / F; up = np.where(grounded, 0, (K - (yy + .5 - RIM) * a) / F); near = s.deep > 101
+    for ahead, r, tall, reach, power, family in place['lit']:
+        flat_ = np.hypot(a - ahead, right - r); d = np.where(grounded, flat_, np.sqrt(flat_ ** 2 + ((up - tall) * .8) ** 2)); s.warm(near, power * np.where(grounded, 8.6, 6.) / (1 + (d / (reach * .74)) ** 2) ** 1.25 - .55, family)
+
+
+def weeping(s, cx, base, r, h, seed):
+    """The umbrella trees of the lawn: in summer green domes down to the grass, now a few long arms, their hanging twigs and a cap of snow."""
+    rand = np.random.default_rng(seed); s.wind = swings(base, base - h, .5, seed); top = base - h; n = int(r * .95); fork = top + h * .34
+    for y in range(int(fork), int(base) + 1): w = 2 + (y > base - 3); s.box(cx - 1, y, w, 1, 4.2, 'bark', .9, .5)
+    arms = [((k + .5) / n * 2 - 1 + rand.uniform(-.04, .04), rand.uniform(.34, .62), rand.uniform(-1, 1)) for k in range(n)]; roof = lambda u: top + 3 + abs(u) ** 2.4 * h * .27
+    for u, long, off in arms:
+        for i in range(int(r) + 1):      # the arm bends over ...
+            t = i / r; s.put(cx + r * u * t, fork + (roof(u) - fork) * math.sin(t * math.pi / 2) ** .8 + 1.5, 4. - .8 * abs(u), 'bark', 1.6 * u, .4)
+        y0, count = roof(u) + 1, int(h * long * (1.12 - .3 * abs(u)))
+        for j in range(count):      # ... and lets its twigs hang
+            v = j / count; x = cx + r * u * (1 + .05 * math.sin(v * 3)) + off * v
+            if n1(j / 2.3, u * 9 + 20, seed) > .16: s.put(x, y0 + j, 3.6 + 2.6 * v, 'bark', 1.8 * u, .3 + .5 * v)
+    for i in range(-int(r), int(r) + 1):
+        u = i / r; y = roof(u) - 2.4 * n1(i / 4.4, .5, seed); deep = 1 + int(round((4.2 * (1 - abs(u) ** 2.2) + .6) * (.55 + .7 * n1(i / 2.6, 2.5, seed))))
+        for j in range(deep): s.put(cx + i, y + j, 12.8 - 3.4 * j / deep, 'snow', 2.2 * u, .9 - .5 * j / deep)
+    s.wind = None
+
+
+def bench(s, place, x, y, w=52):
+    """The bench of whoever lives here: cleared of snow where the cat sleeps, tea at the other end."""
+    s.layer = 243; dim = lambda x0, y0, wide, tall, by: [s.put(i, j, s.a[j, i] - by, 'snow', 0, .2) for j in range(y0, y0 + tall) for i in range(x0, x0 + wide) if s.m[j, i] == M['snow'] and (i + j) % 7]
+    dim(x + 2, y - 2, w + 2, 4, 2.6)
+    for px in (x + 4, x + w - 7):
+        s.box(px, y - 24, 3, 25, 3.2, 'iron', .8, .6); s.box(px - 1, y, 6, 2, 3.8, 'iron', rel=.6); s.box(px + 3, y - 8, 2, 9, 2.6, 'iron', rel=.4)
+    for top, tall in ((y - 24, 4), (y - 18, 3)):
+        for j in range(tall):
+            for i in range(w): s.put(x + i, top + j, 9.2 - 1.5 * j + (.8 if (i * 5 + top) % 23 < 6 else 0) - (.9 if (i * 3 + j) % 17 == 0 else 0), 'wood', rel=.6 - .1 * j)
+    for j in range(4):
+        for i in range(w + 2): s.put(x - 1 + i, y - 12 + j, 10. - .5 * j - (2.2 if j == 2 else 0) + (.6 if (i + j * 9) % 19 < 5 else 0), 'wood', rel=.7)
+    s.box(x - 1, y - 8, w + 2, 2, 5.6, 'wood', rel=.4); s.box(x, y - 6, w, 1, 2.6, 'wood', rel=.2)
+    for px in (x - 1, x + w - 2): s.box(px, y - 17, 3, 2, 4.6, 'iron', rel=.7); s.box(px + 1, y - 15, 1, 4, 3.4, 'iron', rel=.5)
+    load(s, x, x + w, y - 25, 3.4, 77); load(s, x + w - 13, x + w - 1, y - 12, 2.6, 78); load(s, x + 17, x + 23, y - 12, 1.1, 79)
+    place['bench'] = [x, y - 12, w]; place['cat'] = [x + 27, y - 9]; place['tea'] = [x + 8, y - 10]
+
+
+def snowman(s, place, cx, y):
+    s.layer = 244
+    for cy, r in ((y - 7, 8.4), (y - 19, 6.1), (y - 28, 4.6)):
+        for j in range(-int(r + 1), int(r + 1) + 1):
+            for i in range(-int(r + 1), int(r + 1) + 1):
+                d = math.hypot(i, j)
+                if d <= r and cy + j <= y: s.put(cx + i, cy + j, 11.6 - 2.6 * max(0, j / r) - .8 * (d / r) ** 3, 'snow', 2.2 * i / r, .3 + .5 * (1 - j / r) / 2)
+    s.box(cx - 5, y - 24, 11, 2, 9., 'red', rel=.6); s.box(cx + 3, y - 22, 3, 7, 8., 'red', .4, .5); s.box(cx + 3, y - 16, 3, 1, 11, 'red')
+    s.box(cx - 5, y - 33, 11, 1, 3.6, 'iron', rel=.6); s.box(cx - 3, y - 38, 7, 5, 3., 'iron', .6, .5); s.box(cx - 3, y - 34, 7, 1, 9, 'red'); load(s, cx - 3, cx + 4, y - 39, 1.4, 12)
+    for i, j in ((-2, -30), (1, -30), (0, -19), (0, -15), (0, -9)): s.put(cx + i, y + j, 1.4, 'iron')
+    s.box(cx - 1, y - 28, 1, 1, 9.6, 'tile'); s.box(cx - 4, y - 28, 3, 1, 9., 'tile'); s.put(cx - 5, y - 28, 10, 'tile')
+    for side, dx, dy in ((-1, 12, -8), (1, 11, -6)):
+        for i in range(dx): s.put(cx + side * (5 + i), y - 20 + dy * i / dx, 3.8, 'bark', rel=.5)
+        s.put(cx + side * (4 + dx), y - 21 + dy, 3.8, 'bark'); s.put(cx + side * (5 + dx), y - 18 + dy, 3.8, 'bark')
+
+
+def growth(s, place):
+    """What stands on the square, from far to near."""
+    r = np.random.default_rng(1863); things = []
+    def stand(ahead, right, draw): things.append((ahead, right, draw))
+    m = lambda ahead, metres: F * metres / ahead
+    for a, q, h, w in ((119, 64.5, 15, 2.1), (113, 62.6, 17, 2.4), (107, 64.6, 14, 2.), (101, 68.5, 16, 2.3), (117, 73, 16, 2.3), (108, 78, 15, 2.2)): stand(a, q, lambda x, y, a=a, h=h, w=w: cypress(s, x, y, y - m(a, h), m(a, w), int(a * 7), .60))
+    stand(104.5, 14.6, lambda x, y: (spruce(s, x, y, y - 47, 14, 8), place.update(spruce=[round(x), round(y), 47, 14])))
+    stand(105.4, -16.9, lambda x, y: spruce(s, x, y, y - 24, 7.5, 14))
+    for a, q, rx, ry, k in ((105, 24.6, 9, 5, 1), (102.6, 31, 8, 4.4, 2), (99.6, 41.5, 7, 4, 3), (99.6, 48, 9, 5, 4), (105.4, 8.6, 7, 3.6, 5), (105.6, -9.4, 8, 4, 6), (94, 22.6, 8, 4.6, 7), (77.4, 5.6, 14, 5.4, 8), (69, 30., 10, 5, 9), (88, -22.5, 9, 4.6, 10), (60.5, -29, 13, 6, 11), (57.4, 36, 14, 7, 12), (84.2, 51, 10, 6, 13)): stand(a, q, lambda x, y, rx=rx, ry=ry, k=k: shrub(s, x, y, rx, ry + 1.5, k * 13, .26))
+    stand(90, 63, lambda x, y: bare(s, x, y, 74, 31)); stand(97, -31.4, lambda x, y: bare(s, x, y, 52, 12, .6))
+    stand(66.6, 31.6, lambda x, y: weeping(s, int(x), y, 23, 29, 5)); stand(63.4, -17.6, lambda x, y: weeping(s, int(x), y, 24, 30, 9))
+    for ahead, right, draw in sorted(things, key=lambda t: -t[0]): s.layer = layer(ahead); x, y = see(ahead, right); draw(x, y)
+
+
+def front(s, place):
+    """Closest to us: the bench, the snowman, and one stone pine that holds the right side of the picture."""
+    bench(s, place, 336, 404); snowman(s, place, 806, 411)
+    s.layer = 246; pine(s, 893, 428, 62, 104, 41, -20)
+    for x, y, rx, ry, k in ((838, 424, 22, 12, 71), (944, 426, 40, 18, 72), (292, 424, 24, 11, 73)): s.layer = 247; shrub(s, x, y, rx, ry, k, .66)
