@@ -287,10 +287,14 @@ try {
   check('a settled event from another session does not clear this one', state.ask === 1, summary())
   await emit('approval.settled', settledPayload('apr-focus'), 's1')
   await expect('the focused approval settled clears ask', () => state.ask === 0, 1500)
-  await js(`(() => { const d = document.createElement('div'); d.setAttribute('data-slot', 'tool-approval-card'); d.id = 'signals-card'; document.querySelector('[data-slot="thread"]').append(d) })()`)
+  await js(`(() => { const d = document.createElement('div'); d.setAttribute('data-slot', 'tool-approval-card'); d.id = 'signals-card'; d.textContent = 'Run this command?'; d.style.width = '240px'; d.style.height = '80px'; document.querySelector('[data-slot="thread"]').append(d) })()`)
   await expect('approval card in the DOM raises ask without an event', () => state.ask === 1, 3000)
   await js(`document.getElementById('signals-card')?.remove()`)
   await expect('card removed clears ask', () => state.ask === 0, 3000)
+  await js(`(() => { const d = document.createElement('div'); d.setAttribute('data-slot', 'tool-approval-card'); d.setAttribute('aria-hidden', 'true'); d.setAttribute('inert', ''); d.style.display = 'none'; d.style.width = '240px'; d.style.height = '80px'; d.id = 'signals-old'; document.querySelector('[data-slot="thread"]').append(d) })()`)
+  await sleep(500); await drain()
+  check('a spent card left in the transcript does not raise ask', state.ask === 0, summary())
+  await js(`document.getElementById('signals-old')?.remove()`)
 
   /* work in two sessions */
   await setAtoms({ busyBySession: { s1: true, s2: true } })

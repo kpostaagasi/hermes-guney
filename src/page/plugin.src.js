@@ -206,7 +206,12 @@ function weather(ctx) {
   const asks = new Map()      // "approval:<prompt_id>" -> runtime session id, or '' when the event names none
   let askSep = 0
   const inFront = () => { try { return host.state?.focusedSessionId?.get?.() ?? host.state?.activeSessionId?.get?.() ?? null } catch { return null } }
-  const cardUp = () => !!document.querySelector('[data-slot="tool-approval-card"]')
+  const cardUp = () => {
+    // Hermes keeps spent approval cards in the transcript, hidden with aria-hidden and inert; only a live one counts.
+    const card = document.querySelector('[data-slot="tool-approval-card"]:not([aria-hidden="true"]):not([inert])')
+    if (!card) return false
+    const r = card.getBoundingClientRect(); return r.width > 0 && r.height > 0
+  }
   const askNow = () => {
     const front = inFront(); let open = false
     for (const session of asks.values()) if (!front || !session || session === front) { open = true; break }
