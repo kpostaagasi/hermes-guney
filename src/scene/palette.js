@@ -39,7 +39,8 @@ const palette = (() => {
   const GLOW = labs('#120912 #4d1b18 #a14a1c #e68b34 #fdc665 #fff4cf'), GLASS = labs('#03060f #0a1428 #15264a #2b4678 #6187bd #c0daf2'), LED = labs('#0b1030 #2a2f8f #4f63e0 #6fa8ff #a9dcff #f2fcff')
   // Lamp light on blue snow does not turn grey on its way: it passes through mauve and rose before it is gold.
   const LAMPLIT = labs('#28306a #55478a #8f5f93 #cb7579 #ee985f #fab868 #fed080 #ffe3a4 #fff2cd'), POWER = [0, .10, .24, .44, .70, 1.02, 1.42, 1.9, 2.5]
-  const VIVID = { fur: .9, red: .62, tile: .5, cream: .5, wood: .45, cloth: .7, grass: .45, spring: .72, green: .55, bloom: .9, gold: .8, ember: .82, dry: .45, ink: .35 }
+  const VIVID = { fur: .9, red: .62, tile: .5, cream: .5, wood: .45, cloth: .7, grass: .12, spring: .15, green: .12, bloom: .30, gold: .35, ember: .40, dry: .12, ink: .2 }
+  const PLANT = { grass: .62, spring: .55, green: .62, bloom: .30, gold: .15, ember: .10, dry: .55 }      // how much of its own green a leaf loses under a lamp
 
   // A light breath of the month on the light itself: fresh in spring, warm and bright in summer, golden in autumn.
   const SEASON = { winter: null, spring: [.015, -.005, .006], summer: [.02, .004, .028], autumn: [.004, .012, .046] }
@@ -64,6 +65,7 @@ const palette = (() => {
       else if (name === 'far') base = q < 9 ? mix(mix(along(snow, .10), sky[0], .25), sky[4], .10 + .66 * (1 - q / 8)) : mix(along(snow, .30 + (q - 9) * .10), sky[4], .34)      // 0..8 mist to dark, 9..14 snow over there
       else if (name === 'water') base = mix(mix(along(snow, .04 + u * .74), along(sky, .15 + u * .75), .55), [.30, -.02, -.07], .16 * day)
       else base = sky[0]
+      const sleepy = PLANT[name] ? 1 - .20 * (1 - day) : 1; if (sleepy < 1) base = [base[0] * sleepy, base[1] * .85, base[2]]
       const plain = toLinear(base)
       for (let w = 0; w < WARM; w++) {
         let c = base
@@ -73,6 +75,7 @@ const palette = (() => {
             c = [Math.max(wish[0], base[0]), wish[1], wish[2]]
           } else {      // everything else gives back what it has of the lamp's own colour
             const own = toLinear(LIT[name] ? along(LIT[name], .16 + u * .84) : OWN[name] ? along(OWN[name], .16 + u * .84) : base), p = POWER[w] * lamp ** 1.4 * .92
+            if (PLANT[name]) { const grey = (own[0] * .3 + own[1] * .6 + own[2] * .1) * 1.05; for (let j = 0; j < 3; j++) own[j] += (grey - own[j]) * PLANT[name] }
             c = fromLinear([plain[0] + own[0] * p * 1.22, plain[1] + own[1] * p * .70, plain[2] + own[2] * p * .27].map(v => v / (1 + Math.max(0, v - .55) * .55)))
           }
         }

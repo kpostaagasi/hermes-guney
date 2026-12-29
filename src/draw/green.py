@@ -28,28 +28,50 @@ def puff(s, cx, cy, rx, ry, seed, mat, base, hi=2.8, gap=.10):
         top, bot = cy - up, cy + low; rt, rb = int(round(top)), int(round(bot))
         for y in range(rt, rb + 1):
             v = (y - top) / max(.8, bot - top)
+            if v < .20 and n1(i / 2.7, y / 2.1, seed + 13) < .16: continue      # a little sky through the crown
             if y == rb and q < .55 and (int(abs(i)) + seed) % 3 == 0: continue      # scalloped underside
             if v < .27: t_ = base + hi * (1 - v / .36) + .6 * (1 - abs(u))
             elif v < .78: t_ = base + hi * .30 - 1.0 * max(0., v - .50)
             else: t_ = base - 1.25 - .8 * (v - .78) / .22
-            hsh = (i * 7 + y * 5 + seed * 3) % 23      # a few leaf dabs: light where the sun catches, dark in the hollows
-            if hsh == 0 and .22 < v < .62: t_ += 1.05
-            elif hsh == 1 and v > .50: t_ -= .85
             s.put(cx + i, y, t_ - .6 * u, mat, 1.5 * u, .3 + .5 * (1 - v))
 
 
-def crown(s, cx, cy, rx, ry, seed, mat, base, hi=2.8, n=7, gap=.10):
-    """A crown from a few overlapping cushions: one in the middle, the rest around it, the higher ones behind."""
-    r = np.random.default_rng(seed); n = max(1, int(n)); pts = []
-    if n == 1: pts.append((cy, cx, rx * .9, ry * .85, seed))
-    else:
-        pts.append((cy + ry * .16, cx, rx * .58, ry * .56, seed + 1))
-        for k in range(n - 1):
-            a = 2 * math.pi * k / (n - 1) + r.uniform(-.22, .22); rad = r.uniform(.58, .82)
-            pts.append((cy + math.sin(a) * rad * ry * .52, cx + math.cos(a) * rad * rx * .74, rx * r.uniform(.34, .46), ry * r.uniform(.34, .46), seed + 10 + k))
-    if n > 1:      # a dark mass under and to the right gives the crown weight
-        puff(s, cx + rx * .06, cy + ry * .20, rx * .80, ry * .66, seed + 99, mat, base - 2.3, .5)
-    for py, px, pr_x, pr_y, sd in sorted(pts): puff(s, px, py, pr_x, pr_y, sd, mat, base + r.uniform(-.25, .25), hi)
+def boughs(cx, cy, rx, ry, seed, n=11):
+    """Where the boughs of a round crown sit: a broad heart, then smaller ones around it, those further down nearer to us."""
+    r = np.random.default_rng(seed); lobes = []
+    for k in range(n):
+        a = k * 2.39996 + r.uniform(-.3, .3); d = math.sqrt((k + .6) / n) * r.uniform(.86, 1.)
+        big = r.uniform(.30, .42) * (1.12 - .3 * d); lobes.append((cx + math.cos(a) * d * rx * .74, cy + math.sin(a) * d * ry * .66, big * rx, big * ry * 1.18))
+    return [(cx, cy, rx * .74, ry * .72)] + sorted(lobes, key=lambda b: b[1])
+
+
+def foliage(s, lobes, seed, mat, base, hi=5.):
+    """Leaves in masses. Every bough is lit from the upper left and throws its lower edge into shade, so the crown has depth;
+    the leaves show as small clusters along the light, never as single cells."""
+    x0, x1 = min(b[0] - b[2] for b in lobes), max(b[0] + b[2] for b in lobes); y0, y1 = min(b[1] - b[3] for b in lobes), max(b[1] + b[3] for b in lobes)
+    mx, my, hx, hy = (x0 + x1) / 2, (y0 + y1) / 2, max(1., (x1 - x0) / 2), max(1., (y1 - y0) / 2)
+    X0, X1, Y0, Y1 = max(0, int(x0) - 2), min(W, int(x1) + 3), max(0, int(y0) - 2), min(H, int(y1) + 3)
+    if X1 <= X0 or Y1 <= Y0: return
+    Y, X = np.mgrid[Y0:Y1, X0:X1]; rag = noise(X / 2.4, Y / 1.9, seed + 5) - .5; leafy = noise(X / 2.3 + 7, Y / 1.5, seed + 9) - .5; far = (X - mx) / hx * -.45 + (Y - my) / hy * -.75
+    tone, there = np.zeros(X.shape), np.zeros(X.shape, bool)
+    for k, (lx, ly, rx, ry) in enumerate(lobes):
+        u, v = (X + .5 - lx) / rx, (Y + .5 - ly) / ry; d = np.hypot(u, v); rim = 1 + .42 * rag * min(1., 5. / max(1., rx)) ; on = d < rim
+        light = -.50 * u - .80 * v; q = base + hi * (.34 + .42 * light) + 1.1 * far + 2.1 * leafy - np.where((d > rim - .20) & (v > .1), 1.5, 0)
+        tone = np.where(on, q, tone); there |= on
+    tone = np.round(tone / 1.3) * 1.3      # a few clear steps instead of grain
+    for y, x in zip(*np.nonzero(there)):
+        u = (x + X0 - mx) / hx; s.put(x + X0, y + Y0, float(tone[y, x]), mat, 1.0 * u, .35 + .4 * max(0., min(1., .5 + .5 * far[y, x])))
+
+
+def crown(s, cx, cy, rx, ry, seed, mat, base, hi=2.8, n=7):
+    """A small crown on the hillside."""
+    if mat == 'bloom': foliage(s, boughs(cx, cy, rx, ry, seed, 7), seed, mat, base - .2, 4.4); return
+    r = np.random.default_rng(seed); n = max(1, int(n)); pts = [(cy + ry * .16, cx, rx * .58, ry * .56, seed + 1)]
+    for k in range(n - 1):
+        a = 2 * math.pi * k / (n - 1) + r.uniform(-.22, .22); rad = r.uniform(.58, .82)
+        pts.append((cy + math.sin(a) * rad * ry * .52, cx + math.cos(a) * rad * rx * .74, rx * r.uniform(.34, .46), ry * r.uniform(.34, .46), seed + 10 + k))
+    if n > 1: puff(s, cx + rx * .10, cy + ry * .24, rx * .82, ry * .68, seed + 99, mat, base - 2.3, .5)
+    for py, px, pr_x, pr_y, sd in sorted(pts): puff(s, px, py, pr_x, pr_y, sd, mat, base + r.uniform(-.35, .35), hi)
 
 
 def cypress(s, cx, base, top, half, seed, snow=.62):
@@ -98,7 +120,11 @@ def pine(s, cx, base, top, half, seed, lean=0.):
         for i in range(n + 1):
             t = i / n; w = w0 + (w1 - w0) * t; x = x0 + (x1 - x0) * t ** 1.25; y = y0 + (y1 - y0) * t
             for j in range(max(1, int(round(w)))): u = (j + .5) / max(1, round(w)) * 2 - 1; s.put(x - w / 2 + j, y, 3.6 - .8 * abs(u) + n1(j / 1.4, y / 3.1, seed), 'bark', 1.9 * u, .3)
-    thick = min(13., tall * .066); limb(cx, base, cx + lean, fork, thick, thick * .74); clumps = [(d, r.uniform(-.10, .12)) for d in np.linspace(-.80, .80, 7)]
+    thick = min(13., tall * .066); limb(cx, base, cx + lean, fork, thick, thick * .74)
+    for i in range(0, 0 if winter() else max(1, int((base - fork) / 2))):      # light on the left of the trunk, shade on its right, roots where it meets the grass
+        t = i / max(1, int((base - fork) / 2)); w = thick * (1 - .42 * t); xc = cx + lean * t
+        if w > 2: s.put(xc - w * .26, base - i * 2, 5.4, 'bark', rel=.75); s.put(xc + w * .30, base - i * 2, 2.7, 'bark', rel=.45)
+    clumps = [(d, r.uniform(-.10, .12)) for d in np.linspace(-.80, .80, 7)]
     for d, e in clumps[::2]: limb(cx + lean, fork, cx + lean + d * half * .86, crown_ + e * min(tall, half * 1.6) + 3, thick * .5, 1)
     for d, e in sorted(clumps, key=lambda c: -abs(c[0])): clump(s, cx + lean + d * half, crown_ + e * min(tall, half * 1.6) - (1 - d * d) * min(tall * .10, half * .2), half * .36, min(tall * .105, half * .20), seed + int(d * 50), .55, evergreen=True)
     s.wind = None
@@ -126,24 +152,18 @@ def bare(s, cx, base, tall, seed, wide=.55, thick=None, snow=True):
     shade_ground(s, cx, base, tall * .34, tall * .095)
     tips = skeleton(s, cx, base, tall, seed, wide, thick, snow)
     if winter(): return
-    mat, base_t, hi = leaf_color(seed); rr = np.random.default_rng(seed + 5); pts = []
-    for tx, ty, k, ww in tips:
-        if k >= 3 or (k == 2 and rr.random() < .38):
-            rad = 1.7 + (k - 2) * .55 + rr.uniform(0, 1.9)
-            pts.append((tx + rr.uniform(-.6, .6), ty + rr.uniform(-.4, .8), rad, seed * 13 + int(tx * 3 + ty) + k))
-    if pts:
-        mx = sum(p[0] for p in pts) / len(pts); my = sum(p[1] for p in pts) / len(pts)
-        rx_ = max(4., (max(p[0] for p in pts) - min(p[0] for p in pts)) * .34 + 3); ry_ = max(3.5, (max(p[1] for p in pts) - min(p[1] for p in pts)) * .34 + 2)
-        puff(s, mx + 1, my + 1, rx_, ry_, seed + 311, mat, base_t - 2.25, .5)
-    for px, py, rad, sd in sorted(pts, key=lambda p: p[1]): puff(s, px, py, rad, rad * rr.uniform(.74, .96), sd, mat, base_t + rr.uniform(-.4, .4), hi)
+    mat, tone, hi = leaf_color(seed); xs, ys = [q[0] for q in tips if q[2] >= 1], [q[1] for q in tips if q[2] >= 1]
+    x0, x1, y0 = min(xs), max(xs), min(ys); y1 = base - tall * .34
+    foliage(s, boughs((x0 + x1) / 2, (y0 + y1) / 2, (x1 - x0) * .52 + 2, (y1 - y0) * .56 + 1, seed + 3, 15), seed, mat, tone, 5.2)
 
 
 def shrub(s, cx, base, rx, ry, seed, snow=.55):
     if not winter():
         shade_ground(s, cx, base + 1, rx * 1.15, max(2., ry * .55))
         ever = seed % 5 == 0; mat, base_t, hi = leaf_color(seed, ever)
-        crown(s, cx, base - ry * .62, rx, ry * .9, seed, mat, base_t, hi, n=max(2, int(rx / 4) + 1))
-        if west() and not ever and seed % 3 == 0: crown(s, cx, base - ry * .82, rx * .8, ry * .45, seed + 5, 'bloom', 5.6, 2.8, n=max(2, int(rx / 5)))
+        if west() and not ever and seed % 3 == 0: mat, base_t, hi = 'bloom', 5.3, 2.9      # a flowering almond, one colour to the whole bush
+        if ever: base_t = 4.0
+        foliage(s, boughs(cx, base - ry * .52, rx, ry * .78, seed, max(4, int(rx / 2))), seed, mat, base_t, 4.6)
         return
     s.wind = swings(base, base - ry * 2, .3, seed)
     for i in range(-int(rx), int(rx) + 1):
@@ -156,29 +176,20 @@ def shrub(s, cx, base, rx, ry, seed, snow=.55):
 
 
 def erguvan(s, cx, base, tall, half, seed):
-    """The Judas tree of the Bosphorus. In April a cloud of magenta blossom over bare limbs; green or gold later on."""
-    r = np.random.default_rng(seed); s.wind = swings(base, base - tall, .55, seed); shade_ground(s, cx, base, half * 1.05, tall * .12)
-    for y in range(int(base - tall * .55), int(base) + 1): s.box(cx - 1, y, 2 + (y > base - 3), 1, 3.8, 'bark', .7, .4)
-    arms = []
-    for k in range(6):
-        way = -1.15 + k * .46 + r.uniform(-.08, .08); x, y = cx + r.uniform(-1, 1), base - tall * r.uniform(.34, .55)
-        for i in range(max(2, int(tall * .5))):
-            way += r.normal(0, .02); x += math.sin(way); y -= math.cos(way) * .92; s.put(x, y, 3.8, 'bark', .5, .4); arms.append((x, y, way))
-    if season() == 'spring':
-        for q, (x, y, way) in enumerate(arms):
-            if q % 11 == 3: puff(s, x, y, 2.6, 2.0, seed + q, 'spring', 3.8, 2.2)
-        for q, (x, y, way) in enumerate(arms):
-            if q % 2 == 0:
-                rad = 2.9 + (q % 3) * .7; puff(s, x + .8, y - .8, rad, rad * .82, seed * 3 + q, 'bloom', 5.0 + (q % 3) * .25, 3.2)
-    else:
-        mat, base_t, hi = leaf_color(seed)
-        for q, (x, y, way) in enumerate(arms):
-            if q % 2 == 0:
-                rad = 2.8 + (q % 3) * .7; puff(s, x + .8, y - .8, rad, rad * .82, seed * 3 + q, mat, base_t + (q % 3 - 1) * .25, hi)
-    s.wind = None
+    """The Judas tree of the Bosphorus: a few stems from one root under a wide low crown, magenta in April, green or gold later on."""
+    r = np.random.default_rng(seed); s.wind = swings(base, base - tall, .45, seed); shade_ground(s, cx, base, half * 1.05, tall * .13)
+    if s.m[min(H - 1, int(base) + 1), int(cx)] == M['pave']:      # on the paving it stands in a square of earth
+        s.box(cx - 8, base - 1, 17, 4, 9.6, 'pave', rel=.6); s.box(cx - 7, base, 15, 2, 4.2, 'wood', rel=.3)
+    for way, thick in ((-.62, 2.), (.58, 2.), (-.12, 3.2)):
+        x, y = float(cx), float(base)
+        for i in range(int(tall * .62)):
+            t = i / (tall * .62); w = max(1, int(round(thick * (1.25 - .6 * t)))); lean = way * min(1., t * 1.9); x += math.sin(lean) + .10 * math.sin(i / 4. + seed); y -= math.cos(lean)
+            for k in range(w): s.put(x - w / 2 + k, y, 5.2 - 2.2 * k / max(1, w - 1) if w > 1 else 4., 'bark', rel=.5)
+    mat, tone = ('bloom', 5.0) if season() == 'spring' else leaf_color(seed)[:2]
+    foliage(s, boughs(cx, base - tall * .67, half * .98, tall * .35, seed, 14), seed, mat, tone, 5.2); s.wind = None
 
 
-def grove(s, top, low, x0, x1, seed, size=1., kinds='rrcb'):
+def grove(s, top, low, x0, x1, seed, size=1., kinds='rrrrcb'):
     """A wooded slope: crowns behind crowns, larger the nearer they are."""
     r = np.random.default_rng(seed); y = float(min(top(x) for x in range(x0, x1, 7)))
     end = max(low(x) for x in range(x0, x1, 7))

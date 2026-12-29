@@ -42,13 +42,14 @@ def n1(u, v, seed): return float(noise(u, v, seed))
 def curve(points, x): return np.interp(x, *zip(*points))
 
 
-def shade_ground(s, cx, base, rx, ry, amt=1.35):
-    """A soft shadow on the ground under a tree or a lamp in the months without snow. Only the ground darkens."""
+def shade_ground(s, cx, base, rx, ry, amt=1.5):
+    """The shadow a thing throws to the lower right on ground without snow. Only the ground darkens."""
     if winter() or rx <= 0 or ry <= 0: return
-    x0, x1 = max(0, int(cx - rx)), min(W, int(cx + rx + 1)); y0, y1 = max(0, int(base - ry * .45)), min(H, int(base + ry * .75 + 1))
+    sx, sy = cx + rx * .24, base + ry * .30
+    x0, x1 = max(0, int(cx - rx)), min(W, int(cx + rx * 1.25 + 1)); y0, y1 = max(0, int(base - ry * .5)), min(H, int(base + ry * .95 + 1))
     if x1 <= x0 or y1 <= y0: return
     xs, ys = xx[y0:y1, x0:x1], yy[y0:y1, x0:x1]
-    m = (((xs - cx) / rx) ** 2 + ((ys - base) / ry) ** 2 <= 1) & np.isin(s.m[y0:y1, x0:x1], [M['grass'], M['dry'], M['pave']])
+    m = (((xs - sx) / (rx * .92)) ** 2 + ((ys - sy) / (ry * .62)) ** 2 <= 1) & np.isin(s.m[y0:y1, x0:x1], [M['grass'], M['dry'], M['pave']])
     aa, bb = s.a[y0:y1, x0:x1].copy(), s.b[y0:y1, x0:x1].copy(); aa[m] -= amt; bb[m] -= amt; s.a[y0:y1, x0:x1], s.b[y0:y1, x0:x1] = aa, bb
 
 

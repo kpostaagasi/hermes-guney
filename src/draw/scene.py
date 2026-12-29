@@ -17,7 +17,7 @@ def scene(which):
     strait.water(s); strait.hills(s, place); strait.bridge(s, place); strait.behind_the_halls(s); strait.slope(s); strait.fortress(s, place); strait.boats(s)
     land, paved = square.ground(s); square.season_dress(s, land, paved); square.parapet(s); halls.hamlin(s, place); halls.gable(s, place, halls.albert(s, place)); halls.kiosk(s, place); halls.vines(s)
     for lamp in sorted(square.LAMPS, key=lambda l: -l[0]): square.lamp(s, place, *lamp)
-    square.summer_court(s); square.growth(s, place); square.front(s, place)
+    square.foot_shadows(s); square.summer_court(s); square.growth(s, place); square.front(s, place)
     s.layer = 245; x, y = 401, 407; near_lamp(s, place, x, y); square.shine(s, place)
     hub = see(*square.HUB[:2]); place.update(frame=[332, 828], hub=[round(hub[0]), round(hub[1])], stand=366, dawn=112, shore=strait.SHORE)
     place['tree'] = new_year(hub[0], hub[1] + 2)

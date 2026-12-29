@@ -1,7 +1,6 @@
 """The two halls across the square: Hamlin (1871, slate mansard, nine bays) and Albert Long (1891, the one with the clock)."""
 from sheet import *
 from strait import masonry
-from green import puff
 
 # Rooms: 1 to 36 are Hamlin's, bay by bay from the ground floor up. The rest belongs to Albert Long and the small lights.
 HALL, GABLE, MIDDLE, LOWER, CLOCK, PORCH, KIOSK = 40, 41, 42, 43, 44, 45, 46
@@ -122,14 +121,6 @@ def porch(s, place):
             else: s.put(x, y, 6.4 if x == 584 else 8.2 - .9 * ((x - 579) % 5 == 2) - (1.4 if y == 292 else 0), 'wood', rel=.4)
     for x in (582, 586): s.box(x - 1, 294, 2, 3, 11., 'glow', room=PORCH, dark=4)
     s.box(x0 - 2, foot, x1 - x0 + 4, 1, 11.4, 'trim', rel=.6); s.box(x0 - 3, foot + 1, x1 - x0 + 6, 1, 9.6, 'trim', rel=.5)
-    if season() == 'spring':      # wisteria over the porch
-        for k, x in enumerate((578, 585, 592)): puff(s, x, 279 + (k % 2), 5.6, 3.0, 60 + k, 'bloom', 5.2 + .3 * (k % 2), 2.6, gap=.14)
-        for k, x in enumerate((579, 584, 588, 593)):
-            for j in range(2 + k % 2): s.put(x + j % 2, 282 + j, 6.2 - .4 * j, 'bloom', 0, .6)
-    elif season() == 'summer':
-        for k, x in enumerate((577, 585, 593)): puff(s, x, 279 + (k % 2), 5.8, 3.0, 60 + k, 'green', 5.2 + .2 * (k % 2), 2.4, gap=.14)
-    elif season() == 'autumn':
-        for k, x in enumerate((578, 585, 592)): puff(s, x, 279 + (k % 2), 5.6, 2.9, 60 + k, ('gold', 'ember', 'gold')[k], 4.9 + .2 * (k % 2), 2.5, gap=.14)
     for x in (576, 592): s.box(x, 289, 1, 1, 3.4, 'iron'); s.box(x, 290, 1, 2, 14, 'glow', room=PORCH, dark=6); place['porch'].append([x, 291])
 
 
@@ -188,7 +179,7 @@ def gable(s, place, box):
     for x in range(X0 - 2, X1 + 2):      # raking cornice: white edge, tiles, snow
         y = int(round(edge(x))); turn = 1.2 if x > MIDX else -1.2
         s.put(x, y + 2, 5, 'stone', rel=.2); s.put(x, y + 1, 12.8, 'trim', rel=.7); s.put(x, y, 13.2 if x % 2 else 10.4, 'trim', rel=.7); s.put(x, y - 1, 7.4, 'tile', turn, .5)
-        if winter(): s.put(x, y - 2, 11.6, 'snow', turn, .7); s.put(x, y - 3, 13., 'snow', turn, .9)
+        if winter(): s.put(x, y - 2, 11.6, 'snow', turn / .75, .7); s.put(x, y - 3, 13., 'snow', turn / .75, .9)
         else: s.put(x, y - 2, 6.6, 'tile', turn, .4); s.put(x, y - 3, 7.8, 'tile', turn, .5)
     # the clock block stands before the ridge
     s.layer = layer(103); X0, X1, TOP = 744, 774, 245
