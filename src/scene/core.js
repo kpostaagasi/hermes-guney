@@ -170,8 +170,8 @@ function createScene(canvas, cfg, tell) {
   let lastScene = -1
   const v3 = new Float32Array(18), lightAt = new Float32Array(48), lightInk = new Float32Array(36), columnAt = new Float32Array(112), columnInk = new Float32Array(84)
   const paintScene = t => {
-    const h = look(), u = scene.u, key = `${live.alt.toFixed(2)}|${live.eve.toFixed(2)}`
-    if (key !== rampKey) { rampKey = key; ramp = palette(live.alt, live.eve); on('lut'); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TONES * WARM, Object.keys(MATERIALS).length, gl.RGBA, gl.UNSIGNED_BYTE, ramp.lut) }
+    const h = look(), u = scene.u, key = `${season}|${live.alt.toFixed(2)}|${live.eve.toFixed(2)}`
+    if (key !== rampKey) { rampKey = key; ramp = palette(live.alt, live.eve, season); on('lut'); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, TONES * WARM, Object.keys(MATERIALS).length, gl.RGBA, gl.UNSIGNED_BYTE, ramp.lut) }
     if (abs(clockMs() - starsAt) > 20000 && ramp.dark > .02) { starsAt = clockMs(); starfield() }
     if (roomsNew) { roomsNew = false; on('rooms'); gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, 256, 1, gl.RGBA, gl.UNSIGNED_BYTE, rooms) }
     send(); gl.useProgram(scene.p); for (const [n, unit] of [['uA', 'a'], ['uB', 'b'], ['uC', 'c'], ['uLut', 'lut'], ['uNoise', 'noise'], ['uRooms', 'rooms'], ['uStars', 'stars']]) { gl.uniform1i(u[n], UNIT[unit]); on(unit) }

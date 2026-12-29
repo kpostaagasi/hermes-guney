@@ -33,11 +33,9 @@ def ground(s):
         q = flat(9.7 + 1.5 * (wide - .5) + .9 * (fine - .5) - .9 * np.clip((yy - 372) / 48., 0, 1), land, (2, 7), 2); crust = noise(RIGHT / .95, AHEAD / .8, 41); q = q + np.where(crust > .80, 1.1, np.where(crust < .17, -1.2, 0))
         s.area(land, q, 'snow', 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
     else:
-        mat = 'dry' if season() == 'autumn' else 'grass'; base = {'spring': 7.9, 'summer': 7.1, 'autumn': 7.4}[season()]
-        q = flat(base + 1.2 * (wide - .5) + .8 * (fine - .5) - .8 * np.clip((yy - 372) / 48., 0, 1) + .9 * (noise(RIGHT / 1.7, AHEAD / 1.2, 42) - .5), land, (2, 7), 2)
-        s.area(land, q, mat, 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
-        if season() == 'autumn':      # the lawn is still green in patches, the rest has gone to straw
-            green = land & (noise(RIGHT / 7.5, AHEAD / 5.2, 52) > .46); s.m[green] = M['grass']; s.a[green] -= .4; s.b[green] -= .4
+        mat = 'dry' if season() == 'autumn' else 'grass'; base = {'spring': 8.1, 'summer': 7.7, 'autumn': 7.3}[season()]
+        q = flat(base + 1.7 * (wide - .5) + .9 * (fine - .5) - .8 * np.clip((yy - 372) / 48., 0, 1) + 1.6 * (noise(RIGHT / 3.6, AHEAD / 2.6, 42) - .5), land, (2, 7), 2)
+        s.area(land, q, mat, 1.8 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
     rough = (noise(RIGHT / 1.1, AHEAD / 1.3, 21) - .5) * .55; hub = np.hypot(AHEAD - HUB[0], RIGHT - HUB[1]); turn = np.arctan2(RIGHT - HUB[1], AHEAD - HUB[0]); paved = np.zeros((H, W), bool); joint = np.zeros((H, W), bool); trod = np.zeros((H, W))
     for path, half in [(p, 1.5) for p in STAR] + [(WALK, 1.45), (ROAD, 3.1)]:
         d, along = way(path); on = (d + rough < half) & land; slab = np.floor(along / (1.7 if half < 2 else 3.4)); joint = np.where(on & ~paved, seams(slab), joint); trod = np.where(on & ~paved, 1 - d / half, trod); paved |= on
@@ -55,36 +53,110 @@ def ground(s):
         s.area(paved, np.clip(tone, 2.4, 10), 'pave', 0, .25 + .5 * dust)
         worn = paved & (trod > .55) & (noise(RIGHT / .7, AHEAD / .7, 44) > .52); s.area(worn, np.clip(tone + 1.2, 2.4, 10.5), 'pave', 0, .5)
         curb = paved & ~np.roll(paved, 1, 0); s.area(land & ~paved & np.roll(paved, -1, 0), 8.9, 'grass' if season() != 'autumn' else 'dry', 0, .3)
+        lawn = land & ~paved & (s.m == M[mat]); rr = np.random.default_rng(77); tuft_mat = 'grass' if season() != 'autumn' else 'dry'
+        for _ in range(560):      # blades in small clean tufts, now and then a lighter tip
+            X, Y = int(rr.integers(246, 936)), int(rr.integers(300, 414))
+            if 1 <= Y < H - 2 and 0 <= X < W - 1 and lawn[Y, X] and lawn[Y - 1, X] and lawn[Y + 1, X]:
+                base_t = s.a[Y, X]
+                s.put(X, Y, base_t + 1.25, tuft_mat, 0, .5); s.put(X + 1, Y - 1, base_t + 1.65, tuft_mat, 0, .5); s.put(X + 1, Y + 1, base_t - .9, tuft_mat, 0, .3)
+        for _ in range(26):      # little groups of clover
+            X, Y = int(rr.integers(310, 890)), int(rr.integers(318, 402))
+            for k in range(int(rr.integers(3, 7))):
+                px, py = X + int(rr.normal(0, 1.5)), Y + int(rr.normal(0, .7))
+                if 0 <= px < W and 0 <= py < H and lawn[py, px]: s.put(px, py, s.a[py, px] + 1., tuft_mat, 0, .5)
     s.deep = np.where(land, np.clip(250 - 1.2 * AHEAD, 102, 250).astype(int), s.deep); return land, paved
 
 
+def _lawn_spots(lawns, r, count, x0, x1, y0, y1, rx, ry):
+    spots = []
+    for _ in range(count * 40):
+        if len(spots) >= count: break
+        x, y = int(r.integers(x0, x1)), int(r.integers(y0, y1)); w, h = rx(r), ry(r)
+        if y - h - 2 < 0 or y + h + 3 >= H or x - w - 1 < 0 or x + w + 2 >= W: continue
+        if lawns[y - h - 1:y + h + 2, x - w - 1:x + w + 2].mean() < .97: continue
+        if any((x - a) ** 2 / (w + 12) ** 2 + (y - b) ** 2 / (h + 7) ** 2 < 1 for a, b, _, _ in spots): continue
+        spots.append((x, y, w, h))
+    return spots
+
+
+def _flower_bed_at(s, lawns, r, x, y, w, h, paints, tulip, groups=2):
+    for Y in range(y - h - 2, y + h + 3):      # a dark curb of soil, the bed itself a shade darker than the lawn
+        for X in range(x - w - 2, x + w + 3):
+            if not (0 <= X < W and 0 <= Y < H) or not lawns[Y, X] or s.m[Y, X] != M['grass']: continue
+            e = ((X - x) / (w + 1.4)) ** 2 + ((Y - y) / (h + 1.4)) ** 2
+            if e > 1.14: continue
+            if e > .86: s.put(X, Y, s.a[Y, X] - 1.9, 'grass', 0, .3)
+            elif (X * 2 + Y * 3) % 5 < 2: s.put(X, Y, s.a[Y, X] - 2.1, 'grass', 0, .3)
+    for j in range(-h + 1, h, 3 if h > 4 else 2):      # planted in rows, one colour band beside the other
+        row = (j + h) // 3
+        for i in range(-w + 1, w, 2 if tulip else 3):
+            if (i / (w + .2)) ** 2 + (j / (h + .6)) ** 2 > 1: continue
+            X, Y = x + i + (row % 2), y + j
+            if not (0 <= X < W and 1 <= Y < H) or not lawns[Y, X] or s.m[Y, X] != M['grass']: continue
+            grp = min(groups - 1, int((i + w) / (2. * w) * groups)); col = paints[grp % len(paints)]
+            s.put(X, Y, col[1] + (.25 if row % 2 else 0), col[0], 0, .7)
+            if tulip and lawns[Y - 1, X] and s.m[Y - 1, X] == M['grass']: s.put(X, Y - 1, 4.8 + (row % 2) * .5, 'spring', 0, .4)
+
+
+def _ring_beds(s, lawns, r, paints, count, rx, ry, groups, tulip):
+    """Parterre beds on the lawn round the plaza, in the sectors between the paths. Only a sector clear of paths takes a bed."""
+    placed, offs = [], []
+    for ring_ in (10.2, 13.6, 17.4, 22.):
+        for deg in range(8, 360, 13):
+            if len(placed) >= count: break
+            ang = math.radians(deg); a_, q_ = HUB[0] + ring_ * math.cos(ang), HUB[1] + ring_ * math.sin(ang); x, y = see(a_, q_); x, y = int(round(x)), int(round(y)); w, h = rx(r, ring_), ry(r, ring_)
+            if x - w - 2 < 0 or x + w + 3 > W or y - h - 4 < 0 or y + h + 4 > H: continue
+            if lawns[y - h - 2:y + h + 3, x - w - 2:x + w + 3].mean() < .985: continue
+            if any((x - a) ** 2 + (y - b) ** 2 < (w + 9) ** 2 for a, b in placed): continue
+            placed.append((x, y)); _flower_bed_at(s, lawns, r, x, y, w, h, paints[offs.__len__() % len(paints):] + paints[:offs.__len__() % len(paints)], tulip, groups); offs.append(deg)
+
+
+def _outer_beds(s, lawns, r, paints, count, rx, ry, groups, tulip):
+    for _ in range(count * 30):
+        if len(_outer_beds.done) >= count: break
+        x, y = int(r.integers(330, 880)), int(r.integers(332, 400)); w, h = rx(r), ry(r)
+        if x - w - 2 < 0 or x + w + 3 > W or y - h - 4 < 0 or y + h + 4 > H: continue
+        if lawns[y - h - 2:y + h + 3, x - w - 2:x + w + 3].mean() < .985: continue
+        if any((x - a) ** 2 + (y - b) ** 2 < (w + 10) ** 2 for a, b in _outer_beds.done): continue
+        _outer_beds.done.append((x, y)); _flower_bed_at(s, lawns, r, x, y, w, h, paints, tulip, groups)
+
+
+def _leaf_drift(s, lawns, paved, r, ax, ay, mat, count, rx=19, ry=7):
+    pal = [(mat, 9.8), (mat, 9.0), (mat, 8.6), (mat, 10.2), ('gold', 9.2), ('ember', 9.0), ('wood', 8.2), ('gold', 8.0)] if mat != 'bloom' else [('bloom', 11.0), ('bloom', 10.2), ('bloom', 9.4), ('white', 12.2), ('spring', 8.6), ('bloom', 11.6)]
+    for _ in range(max(8, count // 4)):      # each dab is a small cluster of leaves, not a stray pixel
+        a = r.uniform(0, 2 * math.pi); d = abs(r.normal(0, .42)); X = int(ax + math.cos(a) * d * rx); Y = int(ay + 2 + math.sin(a) * d * ry)
+        col = pal[int(r.integers(len(pal)))]; n = int(r.integers(2, 4))
+        for k in range(n):
+            xx, yy = X + k, Y + (1 if k == n - 1 else 0)
+            if 0 <= xx < W and 0 <= yy < H and (lawns[yy, xx] or paved[yy, xx]): s.put(xx, yy, col[1] - .3 * k + r.uniform(-.2, .2), col[0], 0, .6 + .3 * (k == 0))
+    for _ in range(max(2, count // 75)):      # a small pile where the wind left them
+        X, Y = int(ax + r.normal(0, rx * .32)), int(ay + 2 + r.normal(0, ry * .32))
+        for j in range(-2, 2):
+            for i in range(-3, 4):
+                if (i / 3.5) ** 2 + (j / 1.9) ** 2 <= 1 and 0 <= X + i < W and 0 <= Y + j < H and (lawns[Y + j, X + i] or paved[Y + j, X + i]):
+                    col = pal[(i + j) % len(pal)]; s.put(X + i, Y + j, col[1] + r.uniform(-.25, .25), col[0], 0, .65)
+
+
 def season_dress(s, land, paved):
-    """Flowers of spring and fallen leaves of autumn, after the ground and under the trees."""
+    """Flowers of spring, daisies of summer, fallen leaves of autumn: after the ground and under the trees."""
     r = np.random.default_rng(4242); lawns = land & ~paved & (yy > 298) & (yy < 412) & (s.deep >= 104)
     if season() == 'spring':
-        paints = [('bloom', 9.6), ('red', 9.6), ('cream', 11.0), ('white', 12.4), ('bloom', 7.8), ('gold', 9.9), ('red', 8.0)]
-        for _ in range(105):      # drifts and little beds of tulips
-            x, y = r.integers(296, 910), r.integers(305, 409); k = int(r.integers(4, 15)); col = paints[int(r.integers(len(paints)))]; rad = r.uniform(1.5, 4.4)
-            for _ in range(k):
-                X = int(x + r.normal(0, rad)); Y = int(y + r.normal(0, rad * .36))
-                if 0 <= X < W and 0 <= Y < H and lawns[Y, X] and s.m[Y, X] == M['grass']:
-                    s.put(X, Y, col[1] + r.uniform(-.8, .8), col[0], 0, .6)
-                    if Y > 0 and lawns[Y - 1, X]: s.put(X, Y - 1, 4.2 + r.uniform(0, 1.5), 'spring', 0, .4)
+        paints = [('red', 10.2), ('cream', 11.2), ('bloom', 10.0), ('gold', 10.0), ('white', 12.2)]
+        rx, ry = (lambda r, ring: int(6.5 + ring * .42 + r.integers(0, 2))), (lambda r, ring: max(3, int((6.5 + ring * .42) * r.uniform(.34, .44))))
+        _ring_beds(s, lawns, r, paints, 9, rx, ry, 2, True)
+        _outer_beds.done = []; _outer_beds(s, lawns, r, paints, 3, lambda r: int(r.integers(7, 11)), lambda r: max(3, int(r.uniform(2.8, 3.8))), 2, True)
+        for (a_, q_, mat_, n_) in ((88, 33, 'bloom', 150), (76.4, 40, 'bloom', 120), (76.5, -31.5, 'bloom', 110)):      # petals under the Judas trees
+            px, py = see(a_, q_); _leaf_drift(s, lawns, paved, r, px, py, mat_, n_, rx=13, ry=5)
     elif season() == 'summer':
-        paints = [('white', 12.6), ('cream', 12.0), ('gold', 11.2), ('red', 10.2), ('bloom', 11.0), ('white', 11.6)]
-        for _ in range(48):      # daisies and poppies between the blades
-            x, y = r.integers(300, 900), r.integers(306, 408); k = int(r.integers(3, 10)); col = paints[int(r.integers(len(paints)))]; rad = r.uniform(1.2, 3.6)
-            for _ in range(k):
-                X = int(x + r.normal(0, rad)); Y = int(y + r.normal(0, rad * .34))
-                if 0 <= X < W and 0 <= Y < H and lawns[Y, X] and s.m[Y, X] == M['grass']: s.put(X, Y, col[1] + r.uniform(-.8, .8), col[0], 0, .6)
+        paints = [('white', 12.4), ('cream', 11.8), ('white', 12.0), ('gold', 11.0)]
+        _ring_beds(s, lawns, r, paints, 6, lambda r, ring: int(4 + ring * .28), lambda r, ring: max(2, int((4 + ring * .28) * r.uniform(.32, .42))), 2, False)
     elif season() == 'autumn':
-        paints = [('gold', 9.2), ('ember', 8.6), ('gold', 7.2), ('ember', 7.4), ('wood', 8.0), ('gold', 10.4), ('ember', 9.8)]
-        for _ in range(520):      # leaves on the lawns and a few on the paths
-            X, Y = int(r.integers(246, 936)), int(r.integers(296, 417))
-            if not land[Y, X] or not (lawns[Y, X] or paved[Y, X]): continue
-            if paved[Y, X] and r.random() > .28: continue
-            col = paints[int(r.integers(len(paints)))]; s.put(X, Y, col[1] + r.uniform(-1.2, .8), col[0], 0, .6)
-            if r.random() < .32 and Y + 1 < H and (lawns[Y + 1, X] or (paved[Y + 1, X] and s.m[Y + 1, X] == M['pave'])): s.put(X + int(r.choice([-1, 1])), Y + 1, col[1] - .7, col[0], 0, .5)
+        for (a, q, mat, n) in ((66.6, 31.6, 'gold', 240), (63.4, -17.6, 'ember', 230), (88, 33, 'gold', 170), (76.4, 40, 'ember', 160), (76.5, -31.5, 'gold', 160)):
+            x, y = see(a, q); _leaf_drift(s, lawns, paved, r, x, y, mat, n)
+        for _ in range(30):      # a few carried onto the paths and the plaza
+            X, Y = int(r.integers(246, 936)), int(r.integers(300, 416)); col = [('gold', 9.4), ('ember', 9.0), ('gold', 8.4), ('ember', 8.6)][int(r.integers(4))]
+            if 0 <= X < W and 0 <= Y < H and paved[Y, X] and r.random() < .6:
+                s.put(X, Y, col[1], col[0], 0, .55); s.put(X + 1, Y, col[1] - .5, col[0], 0, .5)
 
 
 def parapet(s):
@@ -99,6 +171,7 @@ def parapet(s):
 
 def lamp(s, place, ahead, right, family, reach, power, tall=3.5):
     x, y = see(ahead, right); x, y = int(round(x)), int(round(y)); h = int(round(F * tall / ahead)); s.layer = layer(ahead); r = F * .33 / ahead; thick = 2 if ahead < 40 else 1
+    shade_ground(s, x, y + 1, max(3., 3.4 * 4 / ahead * 1.4 + 2), 1.8, 1.)
     s.box(x - 1, y - 2, 2 + thick, 2, 3.4, 'iron', rel=.6); s.box(x, y - h, thick, h - 1, 3.8, 'iron', .8, .7); s.box(x - 1, y - h, 2 + thick, 1, 4.4, 'iron', rel=.6)
     if winter(): s.box(x - 2, y, 4 + thick, 1, 7.4, 'snow', rel=.3)
     top = y - h - r; cx = x + (thick - 1) / 2; R = int(math.ceil(r)) + 1
@@ -119,8 +192,8 @@ def shine(s, place):
 
 
 def weeping(s, cx, base, r, h, seed):
-    """The umbrella trees of the lawn: in winter a cage of hanging twigs under snow, in leaf a dome down to the grass."""
-    rand = np.random.default_rng(seed); s.wind = swings(base, base - h, .5, seed); top = base - h; n = int(r * .95); fork = top + h * .34
+    """The umbrella trees of the lawn: in winter a cage of hanging twigs under snow; in leaf a dome of hanging boughs."""
+    rand = np.random.default_rng(seed); s.wind = swings(base, base - h, .5, seed); top = base - h; n = int(r * .95); fork = top + h * .34; shade_ground(s, cx, base, r * 1.1, h * .16)
     for y in range(int(fork), int(base) + 1): w = 2 + (y > base - 3); s.box(cx - 1, y, w, 1, 4.2, 'bark', .9, .5)
     arms = [((k + .5) / n * 2 - 1 + rand.uniform(-.04, .04), rand.uniform(.34, .62), rand.uniform(-1, 1)) for k in range(n)]; roof = lambda u: top + 3 + abs(u) ** 2.4 * h * .27
     for u, long, off in arms:
@@ -136,21 +209,19 @@ def weeping(s, cx, base, r, h, seed):
             u = i / r; y = roof(u) - 2.4 * n1(i / 4.4, .5, seed); deep = 1 + int(round((4.2 * (1 - abs(u) ** 2.2) + .6) * (.55 + .7 * n1(i / 2.6, 2.5, seed))))
             for j in range(deep): s.put(cx + i, y + j, 12.8 - 3.4 * j / deep, 'snow', 2.2 * u, .9 - .5 * j / deep)
     else:
-        mats = foliage(seed)
-        for i in range(-int(r * 1.02), int(r * 1.02) + 1):
-            u = i / r; r0 = roof(min(1., abs(u))) + 1; bot = r0 + h * (.82 - .18 * abs(u) ** 1.7) * (.86 + .22 * n1(i / 4.8, .3, seed))
-            for y in range(int(r0), int(bot)):
-                v = (y - r0) / max(1., bot - r0); rag = n1(i / 1.7, y / 2.2, seed + 8)
-                if v > .74 and rag < (v - .74) * 2.6: continue
-                if rag < .10 + .10 * v: continue      # sky through the hanging leaves
-                mat, b = mats[int(n1(i / 2.6, y / 2.1, seed + 5) * (len(mats) - 1e-6))]
-                s.put(cx + i, y, b + 2.2 * (1 - v) + 1.8 * (n1(i / 1.8, y / 1.6, seed) - .45) - .5 * abs(u), mat, 1.6 * u, .25 + .5 * (1 - v))
+        mat, base_t, hi = leaf_color(seed)
+        for row, (dy, wid, rad_k) in enumerate(((0.10, .74, .30), (0.30, .94, .34), (0.52, .88, .32))):
+            for k in range(5):
+                u = (k - 2) / 2 * wid; rad = r * rad_k + (k % 2) * 1.4
+                puff(s, cx + u * r, top + h * dy + 4, rad, h * .135, seed + row * 10 + k, mat, base_t - row * .28 + (0.25 if k % 2 else 0), hi)
+        for k, u in ((0, -.86), (1, .86)):
+            puff(s, cx + u * r, base - h * .33, r * .20, h * .10, seed + 80 + k, mat, base_t - .7, hi * .9)
     s.wind = None
 
 
 def bench(s, place, x, y, w=52):
     """The bench of whoever lives here: cleared of snow where the cat sleeps, tea at the other end."""
-    s.layer = 243; dim = lambda x0, y0, wide, tall, by: [s.put(i, j, s.a[j, i] - by, 'snow', 0, .2) for j in range(y0, y0 + tall) for i in range(x0, x0 + wide) if s.m[j, i] == M['snow'] and (i + j) % 7]
+    s.layer = 243; shade_ground(s, x + w / 2 + 4, y + 3, w * .58, 4.5, 1.5); dim = lambda x0, y0, wide, tall, by: [s.put(i, j, s.a[j, i] - by, 'snow', 0, .2) for j in range(y0, y0 + tall) for i in range(x0, x0 + wide) if s.m[j, i] == M['snow'] and (i + j) % 7]
     if winter(): dim(x + 2, y - 2, w + 2, 4, 2.6)
     for px in (x + 4, x + w - 7):
         s.box(px, y - 24, 3, 25, 3.2, 'iron', .8, .6); s.box(px - 1, y, 6, 2, 3.8, 'iron', rel=.6); s.box(px + 3, y - 8, 2, 9, 2.6, 'iron', rel=.4)
@@ -203,3 +274,19 @@ def front(s, place):
     if winter(): snowman(s, place, 806, 411)
     s.layer = 246; pine(s, 893, 428, 62, 104, 41, -20)
     for x, y, rx, ry, k in ((838, 424, 22, 12, 71), (944, 426, 40, 18, 72), (292, 424, 24, 11, 73)): s.layer = 247; shrub(s, x, y, rx, ry, k, .66)
+
+
+def summer_court(s):
+    """Two cafe parasols on the half circle in front of the clock tower, only in summer."""
+    if season() != 'summer': return
+    for ahead, right, cols in ((97.3, 31.5, ('cream', 'red')), (97.8, 43.5, ('cream', 'white'))):
+        x, y = see(ahead, right); x, y = int(round(x)), int(round(y)); s.layer = layer(ahead); shade_ground(s, x + 2, y + 2, 11, 4, 1.1)
+        s.box(x - 4, y - 2, 9, 2, 6.2, 'wood', rel=.6); s.box(x - 1, y, 2, 3, 4.0, 'iron')
+        for dx in (-7, 7): s.box(x + dx - 1, y - 3, 2, 4, 4.6, 'iron'); s.box(x + dx - 1, y - 5, 2, 2, 6.0, 'wood', rel=.6)
+        s.box(x - 1, y - 16, 1, 15, 4.8, 'iron')
+        for i in range(-10, 11):
+            u_ = i / 10.5; hh = int(round(5.8 * math.sqrt(max(0., 1 - u_ * u_))))
+            for j in range(-hh, 1):
+                mat = cols[(i // 4) % 2]; tone = (10.8 if j < -hh * .45 else 9.4) + .2 * (i % 2)
+                s.put(x + i, y - 14 + j, tone, mat, .6 * u_, .6)
+            if i % 3 == 0 and hh > 1: s.put(x + i, y - 13, 9.8, cols[0], 0, .5)      # scalloped hem

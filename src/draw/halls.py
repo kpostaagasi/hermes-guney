@@ -1,6 +1,7 @@
 """The two halls across the square: Hamlin (1871, slate mansard, nine bays) and Albert Long (1891, the one with the clock)."""
 from sheet import *
 from strait import masonry
+from green import puff
 
 # Rooms: 1 to 36 are Hamlin's, bay by bay from the ground floor up. The rest belongs to Albert Long and the small lights.
 HALL, GABLE, MIDDLE, LOWER, CLOCK, PORCH, KIOSK = 40, 41, 42, 43, 44, 45, 46
@@ -122,14 +123,13 @@ def porch(s, place):
     for x in (582, 586): s.box(x - 1, 294, 2, 3, 11., 'glow', room=PORCH, dark=4)
     s.box(x0 - 2, foot, x1 - x0 + 4, 1, 11.4, 'trim', rel=.6); s.box(x0 - 3, foot + 1, x1 - x0 + 6, 1, 9.6, 'trim', rel=.5)
     if season() == 'spring':      # wisteria over the porch
-        rr = np.random.default_rng(61)
-        for x in range(570, 599):
-            if rr.random() < .62:
-                n = int(rr.integers(3, 9)); y0 = 279 + int(rr.integers(0, 2))
-                for j in range(n):
-                    tone = 5.8 + 2.4 * math.sin(j / max(1, n) * math.pi) + rr.uniform(-.5, .5); mat = 'bloom' if rr.random() < .74 or j < 2 else 'spring'
-                    s.put(x + .4 * math.sin(j * .8 + x), y0 + j, tone, mat, 0, .7); 
-            elif rr.random() < .5: s.box(x, 280, 1, 2, 3.6, 'spring', rel=.5)
+        for k, x in enumerate((578, 585, 592)): puff(s, x, 279 + (k % 2), 5.6, 3.0, 60 + k, 'bloom', 5.2 + .3 * (k % 2), 2.6, gap=.14)
+        for k, x in enumerate((579, 584, 588, 593)):
+            for j in range(2 + k % 2): s.put(x + j % 2, 282 + j, 6.2 - .4 * j, 'bloom', 0, .6)
+    elif season() == 'summer':
+        for k, x in enumerate((577, 585, 593)): puff(s, x, 279 + (k % 2), 5.8, 3.0, 60 + k, 'green', 5.2 + .2 * (k % 2), 2.4, gap=.14)
+    elif season() == 'autumn':
+        for k, x in enumerate((578, 585, 592)): puff(s, x, 279 + (k % 2), 5.6, 2.9, 60 + k, ('gold', 'ember', 'gold')[k], 4.9 + .2 * (k % 2), 2.5, gap=.14)
     for x in (576, 592): s.box(x, 289, 1, 1, 3.4, 'iron'); s.box(x, 290, 1, 2, 14, 'glow', room=PORCH, dark=6); place['porch'].append([x, 291])
 
 
@@ -231,3 +231,19 @@ def kiosk(s, place):
             if bit == '1': s.put(x0 + 6 + k * 4 + n % 3, 289 + n // 3, 13.4, 'glow', room=KIOSK, dark=11)
     s.box(x0 - 1, 295, x1 - x0 + 2, 1, 5, 'wood', rel=.5); load(s, x0 - 2, x1 + 2, 294, 2.6, 63); load(s, x0 + 2, x0 + 25, 287, 1.9, 64)
     place['kiosk'] = [x0 + 11, 304]; s.warm((np.abs(xx - 487) < 20) & (yy > 293) & (yy < 313) & s.is_('wood', 'red', 'white', 'snow'), 3.4 - .13 * np.abs(xx - 485), 15, KIOSK)
+
+
+def vines(s):
+    """Ivy on the foot of the walls after the snow has gone: dark green with lighter growing tips, some leaves turned in autumn."""
+    if winter(): return
+    for cx, cy, rx, ry, seed in ((516, 298, 6, 14, 3), (652, 299, 5, 11, 5), (673, 301, 4, 16, 7), (686, 303, 7, 7, 9), (819, 305, 4, 9, 11), (742, 302, 5, 8, 13)):
+        for i in range(-rx, rx + 1):
+            u = i / (rx + .5); q = max(0., 1 - u * u); h = ry * math.sqrt(q) * (.8 + .3 * n1(i / 3.1, 1.3, seed))
+            for y in range(int(cy - h), cy + 1):
+                v = (y - (cy - h)) / max(1., h); x = cx + i
+                if not (0 <= x < W and 0 <= y < H): continue
+                if s.m[y, x] not in (M['stone'], M['brick'], M['slate']): continue
+                if n1(i / 1.8, y / 2.2, seed + 8) < .18: continue
+                tone = (3.5 if season() == 'spring' else 3.0) + 1.6 * v + .7 * (n1(i / 1.6, y / 1.5, seed) - .45) - .6 * abs(u); mat = 'leaf'
+                if season() == 'autumn' and n1(i / 3., y / 2.5, seed + 11) > .56: mat = 'gold' if seed % 2 else 'ember'; tone -= .3
+                s.put(x, y, tone, mat, 1.6 * u, .3 + .5 * v)

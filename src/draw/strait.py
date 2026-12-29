@@ -155,3 +155,16 @@ def behind_the_halls(s):
     r = np.random.default_rng(9)
     for x in (506, 534, 549, 592, 641, 655, 668, 676, 690, 716, 729): s.layer = 58; cypress(s, x + r.integers(-2, 3), 262, int(r.integers(215, 226)), r.uniform(3.4, 5.2), int(r.integers(1, 999)))
     grove(s, lambda x: curve([(500, 236), (640, 236), (680, 229), (812, 232), (840, 224), (960, 220)], x), lambda x: curve([(500, 262), (680, 262), (812, 300), (960, 306)], x), 500, 966, 17, .92, 'rrrc')
+
+
+def boats(s):
+    """Two sailing boats on the strait on a July afternoon, a white triangle each."""
+    if season() != 'summer': return
+    for bx, by in ((196, 246), (272, 241)):
+        s.layer = 24
+        for i in range(9): s.put(bx + i, by + 2, 5.6 - .3 * abs(i - 4), 'white', .5, .6); s.put(bx + i, by + 3, 3.8 - .2 * abs(i - 4), 'wood', .4, .5)
+        s.box(bx + 4, by - 9, 1, 11, 2.6, 'bark')
+        for j in range(8):
+            w = j // 2 + 1
+            for i in range(w):
+                s.put(bx + 3 - i, by - 1 - j, 12.3 - .35 * i, 'white', -.8, .7); s.put(bx + 5 + i, by - 1 - j, 12.3 - .3 * i, 'white', .8, .7)
