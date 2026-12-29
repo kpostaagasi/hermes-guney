@@ -27,6 +27,8 @@ Nothing in the scene is a button. The middle of the picture stays quiet because 
 
 The calendar picks the drawing: **spring** March–May, **summer** June–August, **autumn** September–November, **winter** December–February. At midnight on the first day of a month the scene changes by itself.
 
+[Watch the four seasons, 21 seconds of the bare scene (MP4)](media/four-seasons.mp4).
+
 ![The four seasons on the South Campus](media/seasons.png)
 
 - **Spring**: pink judas trees and white blossom, wisteria over the porch of Hamlin Hall, tulip beds round the square, petals under the trees.
