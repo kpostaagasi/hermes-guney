@@ -15,6 +15,7 @@ function guneyStage_(env, undo) {
     depth: 22         // px, a full drift
   }
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mixf = (a, b, t) => a + (b - a) * t, rand = (a, b) => a + Math.random() * (b - a)
+  const now = () => performance.now() / 1000
   const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)')
   const on = (target, type, f, how) => { target.addEventListener(type, f, how); undo.push(() => target.removeEventListener(type, f, how)) }
   let sky = null, skyCost = null, grid = null, cellPx = 3, gone = false, worker = null, back = null, stood = false
@@ -87,7 +88,7 @@ function guneyStage_(env, undo) {
   let mood = 'powder'
   const airNow = () => { mood = forecast(); const m = MOODS[mood]; return { fine: m.fine, mid: m.mid, big: m.big, speed: m.speed, wind: m.wind, swing: m.swing, thick: m.thick } }
   const cloudAt = ms => { const sky_ = ms / 36e5; return clamp(.46 + .34 * Math.sin(sky_ * .37) * Math.sin(sky_ * .113 + 1) + .16 * Math.sin(sky_ * .9 + 2), .08, .9) }
-  const coverNow = () => { const m = MOODS[mood].thick, c = cloudAt(clockMs()); return m === 0 ? Math.min(c, .22) : Math.max(c, Math.min(.9, .30 + m)) }
+  const coverNow = () => { const m = MOODS[forecast()].thick, c = cloudAt(clockMs()); return m === 0 ? Math.min(c, .22) : Math.max(c, Math.min(.9, .30 + m)) }
   const sideNow = () => { const d = new Date(clockMs() + 3 * 36e5), h = d.getUTCHours() + d.getUTCMinutes() / 60; return clamp(Math.cos((h - 13) * Math.PI / 12) * .9, -1, 1) }
 
   /* The drift: one height per CSS px along the top of the box */
@@ -533,7 +534,7 @@ void main() {
   const watch = new ResizeObserver(() => look()); undo.push(() => watch.disconnect())
   function look() {
     if (gone) return
-    const was = box, talk = state.talk, w = sides.join(), l = JSON.stringify(state.lines), ww = JSON.stringify(words); let found = env.box(ball?.held && !state.page ? box : null)      // the hand's own layer lies over the box while it holds a ball
+    const was = box, talk = state.talk, w = sides.join(), l = JSON.stringify(state.lines); let found = env.box(ball?.held && !state.page ? box : null)      // the hand's own layer lies over the box while it holds a ball
     const page = state.page; if (env.talk) state.talk = env.talk(); if (env.page) state.page = env.page(); sides = env.sides()
     if (env.lines) state.lines = env.lines()
     const began = draft, c_ = performance.now(); if (!state.talk && env.draft?.()) wrote = c_

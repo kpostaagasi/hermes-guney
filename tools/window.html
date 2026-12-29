@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en" data-hermes-theme="guney">
+<head>
+<meta charset="utf-8">
+<title>Güney: stand-in Hermes window</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  :root {
+    --titlebar-height: 34px;
+    --theme-foreground: #eef2f9; --theme-primary: #f6c46e; --theme-secondary: #152846; --theme-midground: #f6c46e;
+    --theme-background-seed: #081226; --theme-sidebar-seed: #081226; --theme-card-seed: #0e1b33; --theme-elevated-seed: #101f39; --theme-bubble-seed: #152a4d;
+    --dt-primary-foreground: #1a1408; --dt-border: #1d3154; --dt-input: #283f68; --dt-ring: #f6c46e; --dt-muted: #13233f;
+    --dt-composer-ring: #f6c46e; --dt-sidebar-border: #162846; --dt-user-bubble-border: #27416c;
+    --ui-base: var(--theme-foreground); --ui-accent: var(--theme-primary);
+    --ui-bg-chrome: var(--theme-background-seed); --ui-bg-sidebar: var(--theme-sidebar-seed); --ui-bg-editor: var(--theme-card-seed); --ui-bg-elevated: var(--theme-elevated-seed);
+    --ui-chat-surface-background: var(--theme-background-seed); --ui-sidebar-surface-background: var(--theme-sidebar-seed);
+    --ui-editor-surface-background: var(--theme-card-seed); --ui-terminal-surface-background: var(--theme-background-seed);
+    --ui-chat-bubble-background: var(--theme-bubble-seed);
+    --ui-text-primary: var(--theme-foreground);
+    --ui-text-secondary: color-mix(in srgb, var(--theme-foreground) 78%, transparent);
+    --ui-text-tertiary: color-mix(in srgb, var(--theme-foreground) 58%, transparent);
+    --ui-text-quaternary: color-mix(in srgb, var(--theme-foreground) 40%, transparent);
+    --ui-stroke-primary: color-mix(in srgb, var(--theme-foreground) 18%, transparent);
+    --ui-stroke-secondary: color-mix(in srgb, var(--theme-foreground) 12%, transparent);
+    --ui-stroke-tertiary: color-mix(in srgb, var(--theme-foreground) 8%, transparent);
+    --ui-selection-background: color-mix(in srgb, var(--theme-primary) 35%, transparent);
+  }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--ui-text-primary); background: var(--ui-bg-chrome); overflow: hidden; }
+  #app { display: flex; height: 100%; }
+  [data-slot="sidebar-wrapper"] { width: 260px; flex: none; height: 100%; background-color: var(--ui-bg-sidebar); border-right: 1px solid var(--dt-sidebar-border); }
+  [data-slot="sidebar"] { height: 100%; padding: 14px 12px; background-color: var(--ui-bg-sidebar); display: flex; flex-direction: column; gap: 4px; }
+  .side-brand { padding: 8px 8px 14px; font-size: 12px; font-weight: 600; letter-spacing: .09em; text-transform: uppercase; color: var(--ui-text-secondary); }
+  .side-row { padding: 8px 10px; border-radius: 8px; font-size: 13.5px; color: var(--ui-text-primary); }
+  .side-row.active { background-color: color-mix(in srgb, var(--ui-text-primary) 9%, transparent); }
+  .side-group { margin-top: 12px; padding: 6px 8px 4px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--ui-text-tertiary); }
+  [data-contrib-shell] { flex: 1; min-width: 0; height: 100%; background-color: var(--ui-bg-chrome); }
+  [data-chat-surface] { position: relative; display: flex; flex-direction: column; height: 100%; background-color: var(--ui-chat-surface-background); }
+  [data-chat-surface] > header { flex: none; height: var(--titlebar-height); display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--ui-stroke-tertiary); background-color: color-mix(in srgb, var(--ui-bg-chrome) 55%, transparent); font-size: 13px; color: var(--ui-text-secondary); }
+  [data-chat-surface] > header .title { color: var(--ui-text-primary); font-weight: 600; }
+  [data-slot="thread"] { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+  .messages { position: absolute; inset: 0; display: flex; flex-direction: column; justify-content: flex-end; gap: 18px; padding: 24px 0 170px; overflow: hidden; }
+  .message-group { width: min(720px, calc(100% - 56px)); margin: 0 auto; display: flex; flex-direction: column; }
+  [data-slot="aui_turn-pair"] { display: flex; flex-direction: column; gap: 14px; }
+  [data-slot="aui_user-message-root"] { display: flex; justify-content: flex-end; }
+  .composer-human-message { max-width: 82%; padding: 10px 14px; border-radius: 14px; background-color: var(--ui-chat-bubble-background); border: 1px solid var(--dt-user-bubble-border); font-size: 14.5px; line-height: 1.55; }
+  [data-slot="aui_assistant-message-root"] { font-size: 14.5px; line-height: 1.6; }
+  [data-slot="aui_assistant-message-root"] p { margin: 0 0 10px; }
+  [data-slot="aui_assistant-message-root"] p:last-child { margin-bottom: 0; }
+  [data-slot="code-card"] { margin: 10px 0; padding: 10px 12px; border-radius: 10px; background-color: var(--ui-bg-editor); font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.5; color: var(--ui-text-secondary); overflow: hidden; }
+  [data-slot="code-card"] pre { margin: 0; white-space: pre; }
+  .aui-md-table { display: inline-block; margin: 8px 0 4px; border: 1px solid var(--ui-stroke-tertiary); border-radius: 6px; overflow: hidden; }
+  .aui-md-table table { border-collapse: collapse; font-size: 13.5px; }
+  .aui-md-table th, .aui-md-table td { padding: 6px 12px; text-align: left; border-bottom: 1px solid var(--ui-stroke-tertiary); }
+  .aui-md-table tr:last-child td { border-bottom: 0; }
+  .aui-md-table th { font-weight: 600; color: var(--ui-text-secondary); }
+  [data-slot="composer-dock"] { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(720px, calc(100% - 56px)); display: flex; flex-direction: column; }
+  [data-chat-landing="true"] [data-slot="composer-dock"] { bottom: auto; top: 50%; transform: translate(-50%, -50%); }
+  .discovery-landing-greeting { text-align: center; margin-bottom: 22px; }
+  .discovery-landing-greeting h1 { margin: 0 0 8px; font-size: 30px; font-weight: 600; letter-spacing: -.01em; color: var(--ui-text-primary); }
+  .discovery-landing-greeting p { margin: 0; font-size: 15px; color: var(--ui-text-secondary); }
+  [data-slot="composer-root"] { width: 100%; }
+  [data-slot="composer-surface"] { border: 1px solid var(--dt-border); border-radius: 16px; padding: 12px 14px; background-color: color-mix(in srgb, var(--ui-bg-editor) 88%, transparent); box-shadow: 0 12px 34px rgb(0 0 0 / .18); }
+  .composer-row { display: flex; align-items: flex-end; gap: 10px; }
+  [data-slot="composer-rich-input"] { flex: 1; min-height: 24px; max-height: 120px; outline: none; font-size: 14.5px; line-height: 1.5; color: var(--ui-text-primary); }
+  [data-slot="composer-rich-input"]:empty::before { content: attr(data-placeholder); color: var(--ui-text-tertiary); }
+  .composer-send { flex: none; border: 0; border-radius: 10px; padding: 8px 14px; font-size: 13px; font-weight: 600; color: var(--dt-primary-foreground); background-color: var(--theme-primary); cursor: pointer; }
+  [data-slot="composer-status-stack"] { display: none; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside data-slot="sidebar-wrapper">
+    <nav data-slot="sidebar" aria-label="Chats">
+      <div class="side-brand">Hermes</div>
+      <div class="side-row active">Today</div>
+      <div class="side-row">South Campus</div>
+      <div class="side-row">Snow watch</div>
+      <div class="side-group">Workspace</div>
+      <div class="side-row">Files</div>
+      <div class="side-row">Terminal</div>
+      <div class="side-row">Settings</div>
+    </nav>
+  </aside>
+  <main data-contrib-shell>
+    <section data-chat-surface data-composer-target="main" data-chat-landing="true">
+      <header><span class="title">Güney</span><span>Boğaziçi South Campus</span></header>
+      <div data-slot="thread">
+        <div class="messages" id="messages"></div>
+      </div>
+      <div data-slot="composer-dock">
+        <div class="discovery-landing-greeting" id="greeting">
+          <h1>Welcome back.</h1>
+          <p>What shall we look at today?</p>
+        </div>
+        <div data-slot="composer-root">
+          <div data-slot="composer-surface">
+            <div class="composer-row">
+              <div data-slot="composer-rich-input" contenteditable="true" role="textbox" aria-label="Message" data-placeholder="Message Hermes"></div>
+              <button class="portal-composer-send composer-send" type="submit">Send</button>
+            </div>
+            <div data-slot="composer-status-stack"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* The stand-in window: URL parameters, a small plugin host and stubbed imports. */
+const q = new URLSearchParams(location.search)
+const mode = q.get('mode') === 'light' ? 'light' : 'dark'
+const chat = q.get('chat') === '1'
+document.documentElement.classList.toggle('dark', mode === 'dark')
+document.documentElement.dataset.hermesTheme = 'guney'
+
+if (chat) {
+  const surface = document.querySelector('[data-chat-surface]')
+  surface.dataset.chatLanding = 'false'
+  document.getElementById('greeting').remove()
+  document.getElementById('messages').innerHTML = [
+    '<div class="message-group" data-slot="aui_message-group">',
+    '  <div data-slot="aui_turn-pair">',
+    '    <div data-slot="aui_user-message-root">',
+    '      <div class="aui-md composer-human-message"><p style="margin:0">Could you show me around the South Campus before the snow settles?</p></div>',
+    '    </div>',
+    '    <div data-slot="aui_assistant-message-root">',
+    '      <div class="aui-md">',
+    '        <p>The halls stand on the hill above the strait, and the square in front of them fills up slowly once the first snow comes. The lamps on the parapet are lit from dusk until the morning.</p>',
+    '        <div data-slot="code-card"><pre>curl -s http://localhost:8080/api/system/stats</pre></div>',
+    '        <div class="aui-md-table"><table><thead><tr><th>Hour</th><th>Wind</th><th>Snow</th></tr></thead><tbody><tr><td>18:00</td><td>Calm</td><td>Light</td></tr><tr><td>21:00</td><td>North</td><td>Steady</td></tr></tbody></table></div>',
+    '      </div>',
+    '    </div>',
+    '  </div>',
+    '</div>'
+  ].join('\n')
+}
+
+window.hermesDesktop = {
+  api: async ({ path }) => path === '/api/system/stats' ? { cpu_percent: 18 } : null
+}
+
+const SDKMOD = `
+export const THEMES_AREA = 'themes'
+export const PALETTE_AREA = 'palette'
+export function atom(initial) {
+  let value = initial
+  const subs = new Set()
+  return { get: () => value, set: v => { value = v; for (const fn of subs) { try { fn(value) } catch {} } }, subscribe: fn => { subs.add(fn); return () => subs.delete(fn) } }
+}
+const events = new Map()
+export function emit(type, payload) { for (const fn of events.get(type) || []) { try { fn(payload) } catch {} } }
+const a = v => atom(v)
+export const host = {
+  state: {
+    activeSessionId: a(null), awaitingResponse: a(false), busy: a(false), busyBySession: a({}), gateway: a('open'),
+    focusedSessionId: a(null), focusedStoredSessionId: a(null), focusedSessionProfile: a('default'), profile: a('default'),
+    focusedUsage: a(null), model: a(''), cwd: a(''), viewport: a({ width: innerWidth, height: innerHeight, narrow: false })
+  },
+  request: async (method, params = {}) => {
+    if (method === 'delegation.status') return { active: [] }
+    if (method === 'cli.exec') throw new Error('no quota plugin')
+    return {}
+  },
+  onEvent(type, fn) { const set = events.get(type) || new Set(); events.set(type, set); set.add(fn); return () => set.delete(fn) },
+  notify() {}, notifyError() {}, navigate() {}, logs: async () => '', status: async () => ({})
+}
+`
+const REACTMOD = `export default { createElement: () => null }; export function useState(v) { return [v, () => {}] }; export function useEffect() {}; export function useMemo(f) { return f() }; export function useRef(v) { return { current: v } }`
+const JSXMOD = `export const Fragment = Symbol('Fragment'); export function jsx() { return null } export const jsxs = jsx; export const jsxDEV = jsx`
+
+const stub = src => 'data:text/javascript;charset=utf-8,' + encodeURIComponent(src)
+const map = document.createElement('script')
+map.type = 'importmap'
+map.textContent = JSON.stringify({ imports: { '@hermes/plugin-sdk': stub(SDKMOD), 'react': stub(REACTMOD), 'react/jsx-runtime': stub(JSXMOD) } })
+document.head.appendChild(map)
+</script>
+
+<script type="module">
+import plugin from '../desktop/plugin.js'
+import { THEMES_AREA, emit } from '@hermes/plugin-sdk'
+
+const root = document.documentElement
+const dark = root.classList.contains('dark')
+const themeStyle = document.createElement('style')
+document.head.appendChild(themeStyle)
+
+function applyTheme(theme) {
+  if (!theme) return
+  const c = (dark ? theme.darkColors : theme.colors) || theme.colors || {}
+  const mid = c.midground || c.ring || c.primary
+  const seeds = {
+    '--theme-foreground': c.foreground, '--theme-primary': c.primary, '--theme-secondary': c.secondary, '--theme-accent-soft': c.accent,
+    '--theme-midground': mid, '--theme-warm': c.primary, '--theme-background-seed': c.background,
+    '--theme-sidebar-seed': c.sidebarBackground || c.background, '--theme-card-seed': c.card, '--theme-elevated-seed': c.popover,
+    '--theme-bubble-seed': c.userBubble || c.popover, '--dt-primary-foreground': c.primaryForeground, '--dt-border': c.border,
+    '--dt-input': c.input, '--dt-ring': c.ring, '--dt-muted': c.muted, '--dt-composer-ring': c.composerRing || mid,
+    '--dt-sidebar-border': c.sidebarBorder || c.border, '--dt-user-bubble-border': c.userBubbleBorder || c.border,
+    '--ui-base': c.foreground, '--ui-accent': c.primary
+  }
+  for (const [k, v] of Object.entries(seeds)) if (v) root.style.setProperty(k, v)
+  themeStyle.textContent = theme.customCSS || ''
+}
+
+const contributions = {}
+const disposers = []
+const ctx = {
+  register(c) { contributions[c.id] = c; if (c.area === THEMES_AREA) applyTheme(c.data); return () => { delete contributions[c.id] } },
+  onDispose(fn) { if (typeof fn === 'function') disposers.push(fn) },
+  onEvent(type, fn) { return window.__sdkEvent(type, fn) },
+  storage: {
+    get(k, d) { try { const raw = localStorage.getItem('hermes.plugin.guney.' + k); return raw == null ? d : JSON.parse(raw) } catch { return d } },
+    set(k, v) { try { localStorage.setItem('hermes.plugin.guney.' + k, JSON.stringify(v)) } catch {} },
+    remove(k) { try { localStorage.removeItem('hermes.plugin.guney.' + k) } catch {} }
+  },
+  setTimeout(fn, ms) { const t = setTimeout(fn, ms); return () => clearTimeout(t) },
+  setInterval(fn, ms) { const t = setInterval(fn, ms); return () => clearInterval(t) },
+  addEventListener(target, type, fn, how) { target.addEventListener(type, fn, how); return () => target.removeEventListener(type, fn, how) }
+}
+
+// onEvent goes through the same stub module instance the plugin holds.
+const sdk = await import('@hermes/plugin-sdk')
+window.__sdkEvent = (type, fn) => sdk.host.onEvent(type, fn)
+
+window.__guney = { plugin, contributions, emit, host: sdk.host, ctx }
+plugin.register(ctx)
+</script>
+</body>
+</html>
