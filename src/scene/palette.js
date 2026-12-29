@@ -2,7 +2,7 @@
  * The drawing stores what a cell is made of and how light it is, never a colour. This table turns both into the colour of
  * the hour: one column per tone and lamp light, one row per material, mixed in OKLab between a few painted hours. */
 const TONES = 15, WARM = 9
-const MATERIALS = { snow: 0, stone: 1, trim: 2, slate: 3, tile: 4, leaf: 5, bark: 6, wood: 7, iron: 8, fort: 9, pave: 10, glow: 11, glass: 12, far: 13, water: 14, sky: 15, fur: 16, red: 17, cream: 18, brick: 19, cloth: 20, white: 21, bridge: 22, led: 23 }
+const MATERIALS = { snow: 0, stone: 1, trim: 2, slate: 3, tile: 4, leaf: 5, bark: 6, wood: 7, iron: 8, fort: 9, pave: 10, glow: 11, glass: 12, far: 13, water: 14, sky: 15, fur: 16, red: 17, cream: 18, brick: 19, cloth: 20, white: 21, bridge: 22, led: 23, grass: 24, spring: 25, green: 26, bloom: 27, gold: 28, ember: 29, dry: 30 }
 const palette = (() => {
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
   const linear = v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4, gamma = v => v <= .0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - .055
@@ -30,14 +30,16 @@ const palette = (() => {
     tile: '#36120f #6b251a #a23e28 #cb613f #e38c69 #f6c5a6', leaf: '#081619 #12292b #22463c #3f6b4b #779c6a #bdd1a1', bark: '#140f10 #2c2122 #4e3a33 #785e4f #a78c77 #dbc7b1',
     wood: '#200f0c #4a2415 #7e421f #b56c34 #dfa05e #f8d6a3', iron: '#090e14 #151f29 #283743 #465866 #798d9b #bccad3', fort: '#1c2032 #39405a #626a86 #969bac #cbc7c4 #f6ecd8',
     pave: '#262d38 #475160 #6c7788 #949dab #c0c6cd #e9ebea', fur: '#32130c #75290f #c0591c #f0913a #fdbe6e #ffeac6', red: '#25060a #5d1018 #a11c25 #da3634 #f3806a #fdd0bd',
-    cream: '#33240f #67491c #a77e36 #dbb15b #f4d695 #fff3d2', brick: '#2a1110 #54241d #86402f #b1604a #d28d74 #efc4ae', cloth: '#1a1330 #33265c #574496 #7f6cc4 #aca0e2 #dcd6f6', white: '#59616f #8d96a4 #bcc3cc #dfe3e7 #f3f4f4 #ffffff', bridge: '#1a2333 #33445f #56708f #8099b4 #b0c2d3 #e0e9f0'
+    cream: '#33240f #67491c #a77e36 #dbb15b #f4d695 #fff3d2', brick: '#2a1110 #54241d #86402f #b1604a #d28d74 #efc4ae', cloth: '#1a1330 #33265c #574496 #7f6cc4 #aca0e2 #dcd6f6', white: '#59616f #8d96a4 #bcc3cc #dfe3e7 #f3f4f4 #ffffff', bridge: '#1a2333 #33445f #56708f #8099b4 #b0c2d3 #e0e9f0',
+    grass: '#0c1d0e #1a3a18 #2c5c1f #477f2a #6ea03e #abc977', spring: '#1a2410 #3a4a14 #5d6f1e #869c32 #b2c35c #e0e99e', green: '#0a1a10 #12301a #1c4a24 #2f6a32 #57924d #9bc486',
+    bloom: '#2e0b2c #5a1755 #8a2c7c #b64ba3 #d97bca #f4b9ea', gold: '#33200a #5f3d0f #8f6018 #bd8a24 #e3b54a #f8e09a', ember: '#330d0b #5e1a12 #8c2c19 #b84724 #de7040 #f5ad80', dry: '#241d0e #46381a #6a5424 #927634 #b99a56 #dcc58c'
   }
   for (const k in OWN) OWN[k] = labs(OWN[k])
   const LIT = { fort: labs('#4a2a14 #8a5626 #c98d42 #ecc06c #f8dc9c #fff2cc'), stone: labs('#2c2620 #594a3e #8c7862 #b9a386 #dcc8a8 #f6e9d0') }      // what flood light makes of old stone
   const GLOW = labs('#120912 #4d1b18 #a14a1c #e68b34 #fdc665 #fff4cf'), GLASS = labs('#03060f #0a1428 #15264a #2b4678 #6187bd #c0daf2'), LED = labs('#0b1030 #2a2f8f #4f63e0 #6fa8ff #a9dcff #f2fcff')
   // Lamp light on blue snow does not turn grey on its way: it passes through mauve and rose before it is gold.
   const LAMPLIT = labs('#28306a #55478a #8f5f93 #cb7579 #ee985f #fab868 #fed080 #ffe3a4 #fff2cd'), POWER = [0, .10, .24, .44, .70, 1.02, 1.42, 1.9, 2.5]
-  const VIVID = { fur: .9, red: .62, tile: .5, cream: .5, wood: .45, cloth: .7 }
+  const VIVID = { fur: .9, red: .62, tile: .5, cream: .5, wood: .45, cloth: .7, grass: .45, spring: .72, green: .55, bloom: .9, gold: .8, ember: .82, dry: .45 }
 
   const cache = new Map()
   return (alt, evening = 0) => {

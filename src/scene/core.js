@@ -13,11 +13,19 @@ function createScene(canvas, cfg, tell) {
   const goOn = () => { const r = raw(), gap = r - (halt_.at ?? halt_.beat); if (halt_.at !== null || gap > 1.5) halt_.away += max(0, gap - .03); halt_.at = null; halt_.beat = r }
   let lost = false; canvas.addEventListener('webglcontextlost', () => { if (lost) return; lost = true; stop(); tell({ lost: true }) })
 
-  /* ── the drawing: three sheets of 960 by 420 cells (see src/draw/sheet.py) ── */
+  /* ── the drawing: four seasons, each three sheets of 960 by 420 cells, one season under the other in the picture (see src/draw/scene.py) ── */
+  const SEASONS = ['winter', 'spring', 'summer', 'autumn'], SIZES = AW * AH * 4
+  const calendar = ms => { const m = new Date(ms + CAMPUS.zone * 36e5).getUTCMonth(); return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 7 ? 'summer' : m >= 8 && m <= 10 ? 'autumn' : 'winter' }
   const paper = new OffscreenCanvas(AW, AH * 3).getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' })
-  paper.drawImage(cfg.art, 0, 0); cfg.art.close?.(); cfg.art = null
-  const SIZE = AW * AH * 4, all = paper.getImageData(0, 0, AW, AH * 3).data, sheets = () => [0, 1, 2].map(i => new Uint8Array(all.slice(i * SIZE, (i + 1) * SIZE)))
-  const clean = sheets(), art = sheets(), dirt = []      // as it was drawn, as it is with everybody in it, and what has changed since the last picture
+  const clean = [0, 1, 2].map(() => new Uint8Array(SIZES)), art = [0, 1, 2].map(() => new Uint8Array(SIZES)), dirt = []
+  let season = calendar(Date.now())
+  const dress = key => {      // fold one season's three sheets off the picture
+    const k = Math.max(0, SEASONS.indexOf(key)); paper.clearRect(0, 0, AW, AH * 3); paper.drawImage(cfg.art, 0, k * AH * 3, AW, AH * 3, 0, 0, AW, AH * 3)
+    const all = paper.getImageData(0, 0, AW, AH * 3).data
+    for (const s of [0, 1, 2]) { clean[s].set(all.subarray(s * SIZES, (s + 1) * SIZES)); art[s].set(clean[s]) }
+    season = key
+  }
+  dress(season)
   const at = (x, y) => (y * AW + x) * 4, matter = (x, y) => clean[1][at(x, y)] >> 3, layer = (x, y) => clean[2][at(x, y)]
   const SKY = MATERIALS.sky, WATER = MATERIALS.water
 
@@ -34,6 +42,14 @@ function createScene(canvas, cfg, tell) {
     const had = cast.get(name)?.box, box = cells?.length ? boxOf(cells) : null; if (!had && !box) return; cast.delete(name); if (box) cast.set(name, { cells, box })
     for (const area of [had, box]) if (area) { for (let y = area[1]; y <= area[3]; y++) for (const s of [0, 1, 2]) art[s].set(clean[s].subarray(at(area[0], y), at(area[2], y) + 4), at(area[0], y)); dirt.push(area) }
     for (const other of cast.values()) if (had && meet(other.box, had) || box && meet(other.box, box)) other.cells.forEach(write)
+  }
+
+  // Midnight turns the calendar: the same view in the colours of the new month. What is out on the square stays out.
+  const reseason = key => {
+    if (key === season) return
+    dress(key); for (const q of cast.values()) q.cells.forEach(write)
+    for (const s of [0, 1, 2]) { on(['a', 'b', 'c'][s]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, AW, AH, 0, gl.RGBA, gl.UNSIGNED_BYTE, art[s]) }
+    dirt.length = 0; lastScene = -1; heavensAt = -1e9; starsAt = -1e9
   }
 
   /* ── the graphics card ── */
@@ -84,7 +100,8 @@ function createScene(canvas, cfg, tell) {
   const clockMs = () => want.at ?? Date.now(), istanbul = ms => new Date(ms + CAMPUS.zone * 36e5)
   let heavens = null, heavensAt = -1e9, starsAt = -1e9
   const look = force => {
-    const ms = clockMs(); if (!force && heavens && abs(ms - heavensAt) < 5000 && heavens.dark_ === want.dark) return heavens; heavensAt = ms
+    const ms = clockMs(), sea = calendar(ms); if (sea !== season) reseason(sea)
+    if (!force && heavens && abs(ms - heavensAt) < 5000 && heavens.dark_ === want.dark) return heavens; heavensAt = ms
     const sky = almanac(ms), high = sky.sun.alt, d = istanbul(ms), hour = d.getUTCHours() + d.getUTCMinutes() / 60 + d.getUTCSeconds() / 3600, morning = hour < 12
     // Light words need a dark sky, dark words a bright one. In the dark mode the day never gets further than dawn, in the light mode the evening never gets darker than dusk.
     const alt = want.dark ? high > -9 ? min(-2.2, -9 + (high + 9) * .30) : high : max(3.2, high), eve = want.dark ? 0 : clamp((2 - high) / 8, 0, 1)

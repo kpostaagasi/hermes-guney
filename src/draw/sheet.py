@@ -6,8 +6,13 @@ from PIL import Image
 from scipy.ndimage import uniform_filter
 
 W, H = 960, 420
-NAMES = 'snow stone trim slate tile leaf bark wood iron fort pave glow glass far water sky fur red cream brick cloth white bridge led'.split()
+NAMES = 'snow stone trim slate tile leaf bark wood iron fort pave glow glass far water sky fur red cream brick cloth white bridge led grass spring green bloom gold ember dry'.split()
 M = {name: i for i, name in enumerate(NAMES)}
+SEASON = 'winter'      # winter, spring, summer or autumn: the month the drawing is made for
+
+
+def season(): return SEASON
+def winter(): return SEASON == 'winter'
 yy, xx = np.mgrid[0:H, 0:W]
 
 # One looks out of a window of Anderson Hall, 22.6 m above the lawn, straight across the square to Hamlin Hall.
@@ -85,8 +90,10 @@ class Sheet:
 
     def is_(self, *names): return np.isin(self.m, [M[n] for n in names])
 
-    def save(self, path):
+    def array(self):
         byte = lambda v: np.clip(np.round(v), 0, 255).astype(np.uint8); out = np.zeros((H * 3, W, 3), np.uint8); A, B, C = out[:H], out[H:2 * H], out[2 * H:]
         A[..., 0], A[..., 1] = byte(np.clip(self.a, 0, 15) * 17), byte(np.clip(self.b, 0, 15) * 17); A[..., 2] = byte(np.clip(np.round(self.heat / .5333), 0, 15) * 16 + self.family)
         B[..., 0], B[..., 1], B[..., 2] = byte(self.m * 8), byte(np.round(np.clip(self.rel, 0, 1) * 15) * 16), byte(self.room); C[..., 0], C[..., 1] = byte(self.deep), byte(self.sway)
-        Image.fromarray(out).save(path, optimize=True)
+        return out
+
+    def save(self, path): Image.fromarray(self.array()).save(path, optimize=True)

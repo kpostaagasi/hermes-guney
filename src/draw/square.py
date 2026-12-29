@@ -29,20 +29,62 @@ def seams(index): return (index != np.roll(index, -1, 0)) | (index != np.roll(in
 
 def ground(s):
     edge = curve(EDGE, np.arange(W))[None, :]; land = yy >= np.round(edge); wide = noise(RIGHT / 9., AHEAD / 6., 3); fine = noise(RIGHT / 2.7, AHEAD / 2.1, 4)
-    q = flat(9.7 + 1.5 * (wide - .5) + .9 * (fine - .5) - .9 * np.clip((yy - 372) / 48., 0, 1), land, (2, 7), 2); crust = noise(RIGHT / .95, AHEAD / .8, 41); q = q + np.where(crust > .80, 1.1, np.where(crust < .17, -1.2, 0))
-    s.area(land, q, 'snow', 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
+    if winter():
+        q = flat(9.7 + 1.5 * (wide - .5) + .9 * (fine - .5) - .9 * np.clip((yy - 372) / 48., 0, 1), land, (2, 7), 2); crust = noise(RIGHT / .95, AHEAD / .8, 41); q = q + np.where(crust > .80, 1.1, np.where(crust < .17, -1.2, 0))
+        s.area(land, q, 'snow', 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
+    else:
+        mat = 'dry' if season() == 'autumn' else 'grass'; base = {'spring': 7.9, 'summer': 7.1, 'autumn': 7.4}[season()]
+        q = flat(base + 1.2 * (wide - .5) + .8 * (fine - .5) - .8 * np.clip((yy - 372) / 48., 0, 1) + .9 * (noise(RIGHT / 1.7, AHEAD / 1.2, 42) - .5), land, (2, 7), 2)
+        s.area(land, q, mat, 1.1 * (noise((RIGHT + .8) / 9., AHEAD / 6., 3) - wide) * 6, .25 + .6 * fine)
+        if season() == 'autumn':      # the lawn is still green in patches, the rest has gone to straw
+            green = land & (noise(RIGHT / 7.5, AHEAD / 5.2, 52) > .46); s.m[green] = M['grass']; s.a[green] -= .4; s.b[green] -= .4
     rough = (noise(RIGHT / 1.1, AHEAD / 1.3, 21) - .5) * .55; hub = np.hypot(AHEAD - HUB[0], RIGHT - HUB[1]); turn = np.arctan2(RIGHT - HUB[1], AHEAD - HUB[0]); paved = np.zeros((H, W), bool); joint = np.zeros((H, W), bool); trod = np.zeros((H, W))
     for path, half in [(p, 1.5) for p in STAR] + [(WALK, 1.45), (ROAD, 3.1)]:
         d, along = way(path); on = (d + rough < half) & land; slab = np.floor(along / (1.7 if half < 2 else 3.4)); joint = np.where(on & ~paved, seams(slab), joint); trod = np.where(on & ~paved, 1 - d / half, trod); paved |= on
     court = (np.hypot(AHEAD - COURT[0], RIGHT - COURT[1]) + rough < COURT[2]) & (AHEAD < 104) & land; joint &= ~court; trod = np.where(court & ~paved, .35, trod); paved |= court
     apron = (AHEAD > 103) & (AHEAD < 116) & (np.abs(RIGHT) < 20) & land; trod = np.where(apron & ~paved, .2, trod); paved |= apron
     round_ = hub + rough * .4 < HUB[2]; ring = np.floor(hub / 2.12).astype(int); spoke = np.floor((turn + math.pi) / (2 * math.pi) * np.where(ring < 1, 1, np.where(ring < 2, 8, np.where(ring < 3, 16, 32)))).astype(int); joint = np.where(round_, seams(ring * 100 + spoke), joint); trod = np.where(round_, .8, trod); paved |= round_
-    dust = noise(RIGHT / 1.9, AHEAD / 2.4, 33) * .7 + noise(RIGHT / .7, AHEAD / .9, 34) * .3; quiet = court | (AHEAD > 97.6) & paved; white = paved & (dust > np.where(quiet, .43, .54) + .26 * trod) & ~(round_ & (ring >= 3))
+    dust = noise(RIGHT / 1.9, AHEAD / 2.4, 33) * .7 + noise(RIGHT / .7, AHEAD / .9, 34) * .3; quiet = court | (AHEAD > 97.6) & paved
     tone = 5.7 + 1.5 * (noise(RIGHT / 1.6, AHEAD / 1.6, 35) - .5) + .9 * trod - 1.7 * joint + np.where(round_ & (ring >= 3), 3.4, np.where(round_ & (ring == 1), .9, 0))
-    tone = np.where(quiet, 6.9 + .8 * (noise(RIGHT / 4., AHEAD / 2., 36) - .5) - 1.1 * joint, tone); s.area(paved, np.clip(tone, 2.4, 10), 'pave', 0, .25 + .5 * dust); s.area(white, 8.1 + 2. * (dust - .5), 'snow', 0, .4)
-    up, down = np.roll(paved, 1, 0), np.roll(paved, -1, 0); snow = land & ~paved      # the cut edge beyond a path faces us and lies in shade, the near one catches light
-    s.area(snow & down, 5.9, 'snow', 0, .15); s.area(snow & np.roll(down, -1, 0) & ~down, 11.8, 'snow', 0, .9); s.area(snow & up & ~down, 12.2, 'snow', 0, .9)
+    tone = np.where(quiet, 6.9 + .8 * (noise(RIGHT / 4., AHEAD / 2., 36) - .5) - 1.1 * joint, tone)
+    if winter():
+        white = paved & (dust > np.where(quiet, .43, .54) + .26 * trod) & ~(round_ & (ring >= 3)); s.area(paved, np.clip(tone, 2.4, 10), 'pave', 0, .25 + .5 * dust); s.area(white, 8.1 + 2. * (dust - .5), 'snow', 0, .4)
+        up, down = np.roll(paved, 1, 0), np.roll(paved, -1, 0); snow = land & ~paved      # the cut edge beyond a path faces us and lies in shade, the near one catches light
+        s.area(snow & down, 5.9, 'snow', 0, .15); s.area(snow & np.roll(down, -1, 0) & ~down, 11.8, 'snow', 0, .9); s.area(snow & up & ~down, 12.2, 'snow', 0, .9)
+    else:
+        s.area(paved, np.clip(tone, 2.4, 10), 'pave', 0, .25 + .5 * dust)
+        worn = paved & (trod > .55) & (noise(RIGHT / .7, AHEAD / .7, 44) > .52); s.area(worn, np.clip(tone + 1.2, 2.4, 10.5), 'pave', 0, .5)
+        curb = paved & ~np.roll(paved, 1, 0); s.area(land & ~paved & np.roll(paved, -1, 0), 8.9, 'grass' if season() != 'autumn' else 'dry', 0, .3)
     s.deep = np.where(land, np.clip(250 - 1.2 * AHEAD, 102, 250).astype(int), s.deep); return land, paved
+
+
+def season_dress(s, land, paved):
+    """Flowers of spring and fallen leaves of autumn, after the ground and under the trees."""
+    r = np.random.default_rng(4242); lawns = land & ~paved & (yy > 298) & (yy < 412) & (s.deep >= 104)
+    if season() == 'spring':
+        paints = [('bloom', 9.6), ('red', 9.6), ('cream', 11.0), ('white', 12.4), ('bloom', 7.8), ('gold', 9.9), ('red', 8.0)]
+        for _ in range(105):      # drifts and little beds of tulips
+            x, y = r.integers(296, 910), r.integers(305, 409); k = int(r.integers(4, 15)); col = paints[int(r.integers(len(paints)))]; rad = r.uniform(1.5, 4.4)
+            for _ in range(k):
+                X = int(x + r.normal(0, rad)); Y = int(y + r.normal(0, rad * .36))
+                if 0 <= X < W and 0 <= Y < H and lawns[Y, X] and s.m[Y, X] == M['grass']:
+                    s.put(X, Y, col[1] + r.uniform(-.8, .8), col[0], 0, .6)
+                    if Y > 0 and lawns[Y - 1, X]: s.put(X, Y - 1, 4.2 + r.uniform(0, 1.5), 'spring', 0, .4)
+    elif season() == 'summer':
+        paints = [('white', 12.6), ('cream', 12.0), ('gold', 11.2), ('red', 10.2), ('bloom', 11.0), ('white', 11.6)]
+        for _ in range(48):      # daisies and poppies between the blades
+            x, y = r.integers(300, 900), r.integers(306, 408); k = int(r.integers(3, 10)); col = paints[int(r.integers(len(paints)))]; rad = r.uniform(1.2, 3.6)
+            for _ in range(k):
+                X = int(x + r.normal(0, rad)); Y = int(y + r.normal(0, rad * .34))
+                if 0 <= X < W and 0 <= Y < H and lawns[Y, X] and s.m[Y, X] == M['grass']: s.put(X, Y, col[1] + r.uniform(-.8, .8), col[0], 0, .6)
+    elif season() == 'autumn':
+        paints = [('gold', 9.2), ('ember', 8.6), ('gold', 7.2), ('ember', 7.4), ('wood', 8.0), ('gold', 10.4), ('ember', 9.8)]
+        for _ in range(520):      # leaves on the lawns and a few on the paths
+            X, Y = int(r.integers(246, 936)), int(r.integers(296, 417))
+            if not land[Y, X] or not (lawns[Y, X] or paved[Y, X]): continue
+            if paved[Y, X] and r.random() > .28: continue
+            col = paints[int(r.integers(len(paints)))]; s.put(X, Y, col[1] + r.uniform(-1.2, .8), col[0], 0, .6)
+            if r.random() < .32 and Y + 1 < H and (lawns[Y + 1, X] or (paved[Y + 1, X] and s.m[Y + 1, X] == M['pave'])): s.put(X + int(r.choice([-1, 1])), Y + 1, col[1] - .7, col[0], 0, .5)
 
 
 def parapet(s):
@@ -51,18 +93,21 @@ def parapet(s):
         y = curve(EDGE, x + .5); ahead = K / (y - RIM); h = F * 1.05 / ahead; foot, top = int(round(y)), int(round(y - h)); s.layer = layer(ahead); post = x % 34 < 5; top -= 2 * post
         for j in range(top, foot + 1): s.put(x, j, 6.2 - (1.3 if (x + (j // 2) * 3) % 6 == 0 else 0) - (.9 if j == foot else 0) + .8 * post, 'stone', -.4, .5)
         s.put(x, top, 11., 'trim', rel=.7)
-        for j in range(2 + int(n1(x / 6., 1.5, 51) > .45)): s.put(x, top - 1 - j, 10.6 + 1.5 * j, 'snow', rel=.7)
+        if winter():
+            for j in range(2 + int(n1(x / 6., 1.5, 51) > .45)): s.put(x, top - 1 - j, 10.6 + 1.5 * j, 'snow', rel=.7)
 
 
 def lamp(s, place, ahead, right, family, reach, power, tall=3.5):
     x, y = see(ahead, right); x, y = int(round(x)), int(round(y)); h = int(round(F * tall / ahead)); s.layer = layer(ahead); r = F * .33 / ahead; thick = 2 if ahead < 40 else 1
-    s.box(x - 1, y - 2, 2 + thick, 2, 3.4, 'iron', rel=.6); s.box(x - 2, y, 4 + thick, 1, 7.4, 'snow', rel=.3); s.box(x, y - h, thick, h - 1, 3.8, 'iron', .8, .7); s.box(x - 1, y - h, 2 + thick, 1, 4.4, 'iron', rel=.6)
+    s.box(x - 1, y - 2, 2 + thick, 2, 3.4, 'iron', rel=.6); s.box(x, y - h, thick, h - 1, 3.8, 'iron', .8, .7); s.box(x - 1, y - h, 2 + thick, 1, 4.4, 'iron', rel=.6)
+    if winter(): s.box(x - 2, y, 4 + thick, 1, 7.4, 'snow', rel=.3)
     top = y - h - r; cx = x + (thick - 1) / 2; R = int(math.ceil(r)) + 1
     for j in range(-R, R + 1):
         for i in range(-R, R + 1 + thick):
             d = math.hypot(x + i - cx, j)
             if d <= r + .35: s.put(x + i, top + j, 14. if d < r * .7 else 12.6, 'glow', room=100 + family, dark=9.4)
-    for i in range(-int(r), int(r) + thick): s.put(x + i, top - r - .4, 13., 'snow', rel=.9)
+    if winter():
+        for i in range(-int(r), int(r) + thick): s.put(x + i, top - r - .4, 13., 'snow', rel=.9)
     place['lamps'].append([round(cx, 1), round(top, 1), round(F * reach * .92 / ahead, 1), round(power * .85, 2), family]); place['lit'].append([ahead, right, tall, reach, power, family])
 
 
@@ -74,27 +119,39 @@ def shine(s, place):
 
 
 def weeping(s, cx, base, r, h, seed):
-    """The umbrella trees of the lawn: in summer green domes down to the grass, now a few long arms, their hanging twigs and a cap of snow."""
+    """The umbrella trees of the lawn: in winter a cage of hanging twigs under snow, in leaf a dome down to the grass."""
     rand = np.random.default_rng(seed); s.wind = swings(base, base - h, .5, seed); top = base - h; n = int(r * .95); fork = top + h * .34
     for y in range(int(fork), int(base) + 1): w = 2 + (y > base - 3); s.box(cx - 1, y, w, 1, 4.2, 'bark', .9, .5)
     arms = [((k + .5) / n * 2 - 1 + rand.uniform(-.04, .04), rand.uniform(.34, .62), rand.uniform(-1, 1)) for k in range(n)]; roof = lambda u: top + 3 + abs(u) ** 2.4 * h * .27
     for u, long, off in arms:
         for i in range(int(r) + 1):      # the arm bends over ...
             t = i / r; s.put(cx + r * u * t, fork + (roof(u) - fork) * math.sin(t * math.pi / 2) ** .8 + 1.5, 4. - .8 * abs(u), 'bark', 1.6 * u, .4)
-        y0, count = roof(u) + 1, int(h * long * (1.12 - .3 * abs(u)))
-        for j in range(count):      # ... and lets its twigs hang
-            v = j / count; x = cx + r * u * (1 + .05 * math.sin(v * 3)) + off * v
-            if n1(j / 2.3, u * 9 + 20, seed) > .16: s.put(x, y0 + j, 3.6 + 2.6 * v, 'bark', 1.8 * u, .3 + .5 * v)
-    for i in range(-int(r), int(r) + 1):
-        u = i / r; y = roof(u) - 2.4 * n1(i / 4.4, .5, seed); deep = 1 + int(round((4.2 * (1 - abs(u) ** 2.2) + .6) * (.55 + .7 * n1(i / 2.6, 2.5, seed))))
-        for j in range(deep): s.put(cx + i, y + j, 12.8 - 3.4 * j / deep, 'snow', 2.2 * u, .9 - .5 * j / deep)
+        if winter():
+            y0, count = roof(u) + 1, int(h * long * (1.12 - .3 * abs(u)))
+            for j in range(count):      # ... and lets its twigs hang
+                v = j / count; x = cx + r * u * (1 + .05 * math.sin(v * 3)) + off * v
+                if n1(j / 2.3, u * 9 + 20, seed) > .16: s.put(x, y0 + j, 3.6 + 2.6 * v, 'bark', 1.8 * u, .3 + .5 * v)
+    if winter():
+        for i in range(-int(r), int(r) + 1):
+            u = i / r; y = roof(u) - 2.4 * n1(i / 4.4, .5, seed); deep = 1 + int(round((4.2 * (1 - abs(u) ** 2.2) + .6) * (.55 + .7 * n1(i / 2.6, 2.5, seed))))
+            for j in range(deep): s.put(cx + i, y + j, 12.8 - 3.4 * j / deep, 'snow', 2.2 * u, .9 - .5 * j / deep)
+    else:
+        mats = foliage(seed)
+        for i in range(-int(r * 1.02), int(r * 1.02) + 1):
+            u = i / r; r0 = roof(min(1., abs(u))) + 1; bot = r0 + h * (.82 - .18 * abs(u) ** 1.7) * (.86 + .22 * n1(i / 4.8, .3, seed))
+            for y in range(int(r0), int(bot)):
+                v = (y - r0) / max(1., bot - r0); rag = n1(i / 1.7, y / 2.2, seed + 8)
+                if v > .74 and rag < (v - .74) * 2.6: continue
+                if rag < .10 + .10 * v: continue      # sky through the hanging leaves
+                mat, b = mats[int(n1(i / 2.6, y / 2.1, seed + 5) * (len(mats) - 1e-6))]
+                s.put(cx + i, y, b + 2.2 * (1 - v) + 1.8 * (n1(i / 1.8, y / 1.6, seed) - .45) - .5 * abs(u), mat, 1.6 * u, .25 + .5 * (1 - v))
     s.wind = None
 
 
 def bench(s, place, x, y, w=52):
     """The bench of whoever lives here: cleared of snow where the cat sleeps, tea at the other end."""
     s.layer = 243; dim = lambda x0, y0, wide, tall, by: [s.put(i, j, s.a[j, i] - by, 'snow', 0, .2) for j in range(y0, y0 + tall) for i in range(x0, x0 + wide) if s.m[j, i] == M['snow'] and (i + j) % 7]
-    dim(x + 2, y - 2, w + 2, 4, 2.6)
+    if winter(): dim(x + 2, y - 2, w + 2, 4, 2.6)
     for px in (x + 4, x + w - 7):
         s.box(px, y - 24, 3, 25, 3.2, 'iron', .8, .6); s.box(px - 1, y, 6, 2, 3.8, 'iron', rel=.6); s.box(px + 3, y - 8, 2, 9, 2.6, 'iron', rel=.4)
     for top, tall in ((y - 24, 4), (y - 18, 3)):
@@ -135,11 +192,14 @@ def growth(s, place):
     for a, q, rx, ry, k in ((105, 24.6, 9, 5, 1), (102.6, 31, 8, 4.4, 2), (99.6, 41.5, 7, 4, 3), (99.6, 48, 9, 5, 4), (105.4, 8.6, 7, 3.6, 5), (105.6, -9.4, 8, 4, 6), (94, 22.6, 8, 4.6, 7), (77.4, 5.6, 14, 5.4, 8), (69, 30., 10, 5, 9), (88, -22.5, 9, 4.6, 10), (60.5, -29, 13, 6, 11), (57.4, 36, 14, 7, 12), (84.2, 51, 10, 6, 13)): stand(a, q, lambda x, y, rx=rx, ry=ry, k=k: shrub(s, x, y, rx, ry + 1.5, k * 13, .26))
     stand(90, 63, lambda x, y: bare(s, x, y, 74, 31)); stand(97, -31.4, lambda x, y: bare(s, x, y, 52, 12, .6))
     stand(66.6, 31.6, lambda x, y: weeping(s, int(x), y, 23, 29, 5)); stand(63.4, -17.6, lambda x, y: weeping(s, int(x), y, 24, 30, 9))
+    if not winter():
+        for a_, q_, tall_, half_, k_ in ((88, 33, 54, 31, 4), (76.4, 40, 46, 26, 11), (76.5, -31.5, 40, 24, 7)): stand(a_, q_, lambda x, y, tall_=tall_, half_=half_, k_=k_: erguvan(s, int(x), y, tall_, half_, k_))
     for ahead, right, draw in sorted(things, key=lambda t: -t[0]): s.layer = layer(ahead); x, y = see(ahead, right); draw(x, y)
 
 
 def front(s, place):
     """Closest to us: the bench, the snowman, and one stone pine that holds the right side of the picture."""
-    bench(s, place, 336, 404); snowman(s, place, 806, 411)
+    bench(s, place, 336, 404)
+    if winter(): snowman(s, place, 806, 411)
     s.layer = 246; pine(s, 893, 428, 62, 104, 41, -20)
     for x, y, rx, ry, k in ((838, 424, 22, 12, 71), (944, 426, 40, 18, 72), (292, 424, 24, 11, 73)): s.layer = 247; shrub(s, x, y, rx, ry, k, .66)

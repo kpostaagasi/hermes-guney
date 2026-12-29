@@ -15,7 +15,7 @@ import sys
 
 VERSION = '0.1.0'
 SCENE_PARTS = ('palette', 'almanac', 'stars', 'shaders', 'life', 'core')
-ART_W, ART_H = 960, 1260
+ART_W, ART_H = 960, 1260 * 4      # the four seasons, one under the other: winter, spring, summer, autumn
 
 BOOT = """
 /* The worker's door: the page says what it wants and the scene answers. */

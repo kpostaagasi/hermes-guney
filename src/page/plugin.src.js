@@ -159,10 +159,13 @@ function remaining5h(data) {
   return best === null ? null : Math.round(best * 100) / 100
 }
 
+// The calendar of Istanbul: spring from March, summer from June, autumn from September, winter from December.
+const seasonOf = ms => { const m = new Date(ms + 3 * 36e5).getUTCMonth(); return m >= 2 && m <= 4 ? 'spring' : m >= 5 && m <= 7 ? 'summer' : m >= 8 && m <= 10 ? 'autumn' : 'winter' }
+
 function weather(ctx) {
   let stage = null, frame = 0, journal = [], awake = true, later = null, off = false, rebuilt = false, mended = false
   const seen = { load: .1, subs: 0, work: 0, ask: 0, tea: null, steps: 0 }
-  const test = readTest(), override = test.want
+  const test = readTest(), override = test.want, winterNow = () => seasonOf(test.at ?? Date.now()) === 'winter'
   let steps = 0
   const jot = text => { const line = `${(performance.now() / 1000).toFixed(1)}s ${text}`; journal.push(line); if (journal.length > 60) journal.splice(20, 1); try { (window.LOG ||= []).push(line) } catch {} }
   const atomSub = (atom, fn) => { try { if (!atom?.subscribe) return () => {}; const undo = atom.subscribe(fn); return typeof undo === 'function' ? undo : () => {} } catch { return () => {} } }
@@ -303,7 +306,7 @@ function weather(ctx) {
     jot('start')
     try {
       const mine_ = guneyStage({
-        worker: WORKER, art: ART, place: PLACE, layer: 45, again: mended,
+        worker: WORKER, art: ART, place: PLACE, layer: 45, again: mended, winter: winterNow(),
         box, sides, words, lines, caret, talk, draft, page: () => root.hasAttribute('data-route-covered'),
         store: { get: (k, d) => ctx.storage.get(k, d), set: (k, v) => ctx.storage.set(k, v) }, log: jot,
         awake: on => { awake = on; if (on) { nextLoad = 0; nextTea = 0; poll() } },

@@ -37,7 +37,7 @@ def window(s, x, y, w, h, room, kind='lamp', arch=False, bars=(.45,), post=True,
             else: s.put(x + i, y + j, lit(kind, i, j, w, h, seed) - (1.6 if j == 0 else 0), 'glow', room=room, dark=sheen - (1.8 if j == 0 else 0))
     if sill:
         for i in range(-1, w + 1): s.put(x + i, y + h, trim + .8, 'trim', rel=.6)
-        if snow:
+        if snow and winter():
             for i in range(-1, w + 1):
                 if (i * 7 + seed) % 5 or i in (0, 1): s.put(x + i, y + h - (1 if (i + seed) % 4 == 1 and 0 <= i < w else 0), 12.2, 'snow', rel=.8)
     area = (xx >= x - 2) & (xx < x + w + 2) & (yy >= y - 3) & (yy <= y + h + 2) & s.is_('trim', 'stone', 'snow', 'slate'); s.warm(area, np.where(yy >= y + h, 2.6, 1.5), 15, room)
@@ -60,6 +60,7 @@ def band(s, x0, x1, y, tone=12., h=2, snow=False):
 
 def load(s, x0, x1, y, deep, seed, tone=12.6, mat='snow'):
     """Snow along an edge: a soft upper line, a blue underside. y is the lowest row."""
+    if not winter(): return
     for x in range(int(x0), int(x1)):
         end = min(x - x0, x1 - 1 - x); d = max(1, int(round(deep * (.62 + .76 * n1(x / 6.5, y * .37, seed)) * min(1., .55 + end / 4.))))
         for j in range(d): s.put(x, y - j, tone - 2.6 * (1 - j / max(1, d - 1)) if d > 1 else tone, mat, rel=.3 + .6 * j / d)
@@ -85,7 +86,7 @@ def hamlin(s, place):
             v = (y - y0) / (y1 - y0); a = x0 + lean * (1 - v); b = x1 - lean * (1 - v)
             for x in range(int(round(a)), int(round(b))):
                 seam = (x - x0) % 5 == 0; patch = n1(x / 7., y / 3.4, seed)
-                if patch > .70 - .16 * v: s.put(x, y, 10.4 + 2.2 * (patch - .6) * 4, 'snow', rel=.6)
+                if winter() and patch > .70 - .16 * v: s.put(x, y, 10.4 + 2.2 * (patch - .6) * 4, 'snow', rel=.6)
                 else: s.put(x, y, 7.2 - 1.7 * v - (1.5 if seam else 0) + .8 * (n1(x / 5., y / 1.4, seed + 1) - .5), 'slate', 1. * ((x - (x0 + x1) / 2) / (x1 - x0)), .3 + .4 * patch)
     mansard(X0 + 17, X1 - 17, 236, EAVE - 2, 0, 5); s.box(X0 + 17, 235, X1 - X0 - 34, 1, 10.4, 'slate', rel=.6); load(s, X0 + 16, X1 - 16, 234, 3.4, 71); load(s, X0 - 2, X1 + 2, EAVE - 3, 1.6, 73)
     for x0, x1 in ((X0 - 1, X0 + 19), (X1 - 19, X1 + 1)): mansard(x0, x1, 229, EAVE - 2, 3, x0); s.box(x0 + 3, 228, x1 - x0 - 6, 1, 11., 'slate', rel=.6); load(s, x0 + 2, x1 - 2, 227, 3.2, x0)
@@ -120,6 +121,15 @@ def porch(s, place):
             else: s.put(x, y, 6.4 if x == 584 else 8.2 - .9 * ((x - 579) % 5 == 2) - (1.4 if y == 292 else 0), 'wood', rel=.4)
     for x in (582, 586): s.box(x - 1, 294, 2, 3, 11., 'glow', room=PORCH, dark=4)
     s.box(x0 - 2, foot, x1 - x0 + 4, 1, 11.4, 'trim', rel=.6); s.box(x0 - 3, foot + 1, x1 - x0 + 6, 1, 9.6, 'trim', rel=.5)
+    if season() == 'spring':      # wisteria over the porch
+        rr = np.random.default_rng(61)
+        for x in range(570, 599):
+            if rr.random() < .62:
+                n = int(rr.integers(3, 9)); y0 = 279 + int(rr.integers(0, 2))
+                for j in range(n):
+                    tone = 5.8 + 2.4 * math.sin(j / max(1, n) * math.pi) + rr.uniform(-.5, .5); mat = 'bloom' if rr.random() < .74 or j < 2 else 'spring'
+                    s.put(x + .4 * math.sin(j * .8 + x), y0 + j, tone, mat, 0, .7); 
+            elif rr.random() < .5: s.box(x, 280, 1, 2, 3.6, 'spring', rel=.5)
     for x in (576, 592): s.box(x, 289, 1, 1, 3.4, 'iron'); s.box(x, 290, 1, 2, 14, 'glow', room=PORCH, dark=6); place['porch'].append([x, 291])
 
 
@@ -154,8 +164,8 @@ def albert(s, place):
             v = (y - y0) / max(1, y1 - y0 - 1); a, b = x0 + left * (1 - v), x1 - right * (1 - v)
             for x in range(int(round(a)), int(round(b))):
                 snow = n1(x / 10.5, y / 4.6, seed) + .24 * (1 - v) ** 3 + (.30 if y >= y1 - 2 else 0) - .07
-                if snow > lie: s.put(x, y, 11.2 + 2. * min(1., (snow - lie) * 4) - (1.6 if n1(x / 10.5, (y + 1) / 4.6, seed) < lie - .02 else 0), 'snow', rel=.7)
-                else: s.put(x, y, 7.6 - .8 * v - (1.6 if (y - y0) % 2 else 0) + (.7 if (x + y // 2 * 2) % 4 == 0 else 0), 'tile', rel=.3 + .5 * n1(x / 3., y / 2., seed + 2))
+                if winter() and snow > lie: s.put(x, y, 11.2 + 2. * min(1., (snow - lie) * 4) - (1.6 if n1(x / 10.5, (y + 1) / 4.6, seed) < lie - .02 else 0), 'snow', rel=.7)
+                else: s.put(x, y, 7.6 - .8 * v - (1.6 if (y - y0) % 2 else 0) + (.7 if (x + y // 2 * 2) % 4 == 0 else 0) + ((.5 if y == y1 - 1 else 0.) if not winter() else 0.), 'tile', rel=.3 + .5 * n1(x / 3., y / 2., seed + 2))
     tiles(X0 - 3, X1 + 6, 243, EAVE - 1, 12, 0, 23); load(s, X0 + 9, 752, 242, 1.6, 31); load(s, X0 - 4, X1 + 4, EAVE - 2, 1.5, 33)
     for x in (701, 727): s.box(x, 238, 5, 6, 7.4, 'stone', rel=.5); s.box(x - 1, 237, 7, 1, 10.6, 'trim', rel=.6); load(s, x - 1, x + 6, 236, 1.6, x)
     # the gable wing
@@ -176,7 +186,10 @@ def gable(s, place, box):
     for x, y0, w in ((787, 254, 5), (795, 249, 7), (805, 254, 5)): window(s, x, y0, w, 268 - y0, GABLE, ('curtain', 'lamp', 'curtain')[(x > 790) + (x > 800)], True, (.30, .62), seed=x, trim=12.6, snow=x == 795)
     for k, x in enumerate((786, 796, 806)): window(s, x, 274, 5, 11, MIDDLE, ('books', 'reader', 'plant')[k], False, (.36,), seed=x); window(s, x, 292, 5, 11, LOWER, ('desk', 'lamp', 'books')[k], False, (.4,), seed=x + 2, trim=11.4)
     for x in range(X0 - 2, X1 + 2):      # raking cornice: white edge, tiles, snow
-        y = int(round(edge(x))); s.put(x, y + 2, 5, 'stone', rel=.2); s.put(x, y + 1, 12.8, 'trim', rel=.7); s.put(x, y, 13.2 if x % 2 else 10.4, 'trim', rel=.7); s.put(x, y - 1, 7.4, 'tile', 1.2 if x > MIDX else -1.2, .5); s.put(x, y - 2, 11.6, 'snow', 1.6 if x > MIDX else -1.6, .7); s.put(x, y - 3, 13., 'snow', 1.6 if x > MIDX else -1.6, .9)
+        y = int(round(edge(x))); turn = 1.2 if x > MIDX else -1.2
+        s.put(x, y + 2, 5, 'stone', rel=.2); s.put(x, y + 1, 12.8, 'trim', rel=.7); s.put(x, y, 13.2 if x % 2 else 10.4, 'trim', rel=.7); s.put(x, y - 1, 7.4, 'tile', turn, .5)
+        if winter(): s.put(x, y - 2, 11.6, 'snow', turn, .7); s.put(x, y - 3, 13., 'snow', turn, .9)
+        else: s.put(x, y - 2, 6.6, 'tile', turn, .4); s.put(x, y - 3, 7.8, 'tile', turn, .5)
     # the clock block stands before the ridge
     s.layer = layer(103); X0, X1, TOP = 744, 774, 245
     for x in range(739, 744):

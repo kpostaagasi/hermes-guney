@@ -15,6 +15,7 @@ function guneyStage_(env, undo) {
     depth: 22         // px, a full drift
   }
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v, mixf = (a, b, t) => a + (b - a) * t, rand = (a, b) => a + Math.random() * (b - a)
+  const withSnow = env.winter !== false      // from March to November the box stays clear: no drift, no flakes on it
   const now = () => performance.now() / 1000
   const root = document.documentElement, calm = matchMedia('(prefers-reduced-motion: reduce)')
   const on = (target, type, f, how) => { target.addEventListener(type, f, how); undo.push(() => target.removeEventListener(type, f, how)) }
@@ -122,7 +123,7 @@ function guneyStage_(env, undo) {
     if (n === drift.n && radius === drift.r) { drift.w = rect.width; return }
     const h = new Float32Array(n), drop = new Float32Array(n), limit = new Float32Array(n), order = new Float32Array(n)
     let saved = null; const lay = mounds(drift.seed)
-    if (!old) try { saved = env.store.get('guney-drift'); if (!Array.isArray(saved) || !saved.length || !saved.every(Number.isFinite)) saved = null } catch {}
+    if (withSnow && !old) try { saved = env.store.get('guney-drift'); if (!Array.isArray(saved) || !saved.length || !saved.every(Number.isFinite)) saved = null } catch {}
     for (let i = 0; i < n; i++) {
       const edge = Math.min(i + .5, n - i - .5), inset = radius - edge, u = i / n
       order[i] = noise(i * .0125 + drift.seed * 3.1) * .74 + noise(i * .034 + drift.seed) * .26
@@ -192,7 +193,7 @@ function guneyStage_(env, undo) {
   }
   let owed = 0
   function supply(dt, first) {
-    if (!snowing || !drift.n || calm.matches) return
+    if (!withSnow || !snowing || !drift.n || calm.matches) return
     const air = (drift.y + 60) / 32           // the slowest flake's way down
     if (first) { for (let k = 0; k < SNOW.perSecond * air; k++) launch(now() + 1.2 + Math.random() * air); return }
     owed += SNOW.perSecond * MOODS[mood].heap * dt * clamp(drift.w / 700, .4, 1.3)
@@ -565,7 +566,7 @@ void main() {
   function step(dt) {
     if (!drift.n) { loose = []; waves = []; gust = null; awake = 0; return }      // nothing here to keep awake for
     touchdown()
-    if (snowing && !calm.matches) powder(dt)
+    if (withSnow && snowing && !calm.matches) powder(dt)
     flow(dt); runWaves(dt); moveBall(dt); blow(dt)
     for (slid = Math.min(.05, slid + dt); slid >= 1 / 61; slid -= 1 / 60) if (awake > 0) { relax(); awake-- }      // it slides at the same pace on every screen
     for (let i = loose.length - 1; i >= 0; i--) {
@@ -614,7 +615,7 @@ void main() {
     const next = {
       dark: !!state.dark, at: state.at ?? null,
       dim: !state.talk && !draft ? 1 : state.page ? (state.dark ? .27 : .16) : state.dark ? .40 : .34,
-      fall: snowing ? (state.page ? .5 : 1) : 0, run: snowing ? 1 : 0, pace: state.load > .85 ? .5 : 1,
+      fall: withSnow && snowing ? (state.page ? .5 : 1) : 0, run: snowing ? 1 : 0, pace: state.load > .85 ? .5 : 1,
       work: state.work ? 1 : 0, subs: Math.max(0, Math.round(state.subs || 0)), ask: state.ask ? 1 : 0, tea: state.tea ?? null,
       steps: state.steps || 0, floor: .85, words: wordsCells(), talk: state.talk ? 1 : 0, lines: state.lines || null,
       left: sides[0], right: sides[1], bar: barShare(), veil: state.veil, load: state.load,

@@ -16,7 +16,8 @@ def hills(s, place):
     one = line([(0, 188), (120, 184), (240, 190), (352, 194), (430, 190), (520, 185), (640, 187), (760, 192), (860, 196), (960, 194)], 1.2, 31, 3)
     two = line([(0, 197), (90, 193), (200, 199), (330, 203), (410, 202), (470, 196), (540, 191), (620, 193), (700, 198), (800, 202), (900, 199), (960, 200)], 1.5, 23, 7)
     three = line([(0, 204), (150, 206), (300, 208.5), (430, 208), (462, 205), (500, 199), (560, 197), (640, 201), (720, 205), (830, 207), (960, 205)], 1.4, 17, 9)
-    for ridge, tone, seed, white in ((one, 1.2, 5, 0), (two, 3.4, 11, .36), (three, 5.8, 13, .40)):
+    white_ = 1. if winter() else .22
+    for ridge, tone, seed, white in ((one, 1.2, 5, 0), (two, 3.4, 11, .36 * white_), (three, 5.8, 13, .40 * white_)):
         mask = (yy >= np.round(ridge)[None, :]) & (yy < SHORE); n = noise(xx / 15., yy / 2.6, seed) * .62 + noise(xx / 4.8, yy / 1.7, seed + 1) * .38; edge = yy < np.round(ridge)[None, :] + 1
         q = np.where(n > 1 - white, 9.6 + tone * .28, np.where(n < .30, tone + 1.3, tone)) if white else np.full((H, W), tone); q = np.where(edge & (white > 0), 10.4 + tone * .2, q)
         s.area(mask, flat(q, mask, (1, 3), 1), 'far', 0, noise(xx / 3., yy / 2., seed + 3))
@@ -29,7 +30,7 @@ def hills(s, place):
     # houses on the slopes: mostly a white roof and one or two windows
     for _ in range(150):
         X = int(r.integers(0, W)); top = three[X] if r.random() < .72 else two[X]; Y = int(r.uniform(min(top + 3, 208), 210)); w = int(r.integers(3, 6)); h = int(r.integers(2, 4))
-        s.box(X, Y - h, w, h, r.uniform(3.2, 6.4), 'far', rel=.6); s.box(X, Y - h - 1, w, 1, 12.2, 'far', rel=.8); lights(X + 1, Y - h + 1, w - 1, 1, 2, .62)
+        s.box(X, Y - h, w, h, r.uniform(3.2, 6.4), 'far', rel=.6); s.box(X, Y - h - 1, w, 1, 12.2 if winter() else 8.8, 'far', rel=.8); lights(X + 1, Y - h + 1, w - 1, 1, 2, .62)
     # the wooden mansions along the shore stand shoulder to shoulder, each in a colour of its own
     X = 0; paints = [('white', 5.6), ('cream', 5.4), ('trim', 5.8), ('red', 4.6), ('white', 6.2), ('brick', 5.), ('trim', 5.4), ('wood', 5.2), ('white', 5.4)]; k = 0
     while X < W:
@@ -38,7 +39,7 @@ def hills(s, place):
             mat, q = paints[k % len(paints)]; k += 1; y0 = SHORE - 1 - h
             s.box(X, y0, w, h, q, mat, rel=.5); s.box(X, y0 + h - 1, w, 1, q - 1.8, mat, rel=.3)
             for j, inset in enumerate((-1, 0, 2)):
-                if w - 2 * inset > 1: s.box(X + inset, y0 - 1 - j, w - 2 * inset, 1, (10.4, 11.6, 12.4)[j], 'far', rel=.8)
+                if w - 2 * inset > 1: s.box(X + inset, y0 - 1 - j, w - 2 * inset, 1, ((10.4, 11.6, 12.4) if winter() else (7.4, 8.6, 9.6))[j], 'far', rel=.8)
             s.box(X, y0 - 1, w, 1, 4.4, 'tile', rel=.4); lights(X + 1, y0 + 1, w - 1, h - 1, 2, .56)
             if k % 3 == 0: place['columns'].append([X + 1 + 2 * int(r.integers(0, w // 2)), SHORE, .62, int(r.integers(14, 26)), 0])
         elif not 444 <= X + w / 2 <= 476:
@@ -47,7 +48,9 @@ def hills(s, place):
     # Anadolu Hisarı, small, at the mouth of its stream
     for X, w, h in ((446, 6, 5), (452, 9, 11), (461, 5, 7), (466, 9, 4)):
         s.box(X, SHORE - 1 - h, w, h, 6.4, 'fort', rel=.5)
-        for i in range(0, w, 2): s.put(X + i, SHORE - 2 - h, 6.6, 'fort'); s.put(X + i, SHORE - 3 - h, 11.6, 'far')
+        for i in range(0, w, 2):
+            s.put(X + i, SHORE - 2 - h, 6.6, 'fort')
+            if winter(): s.put(X + i, SHORE - 3 - h, 11.6, 'far')
     s.warm((xx >= 446) & (xx < 475) & (yy > 199) & (yy < SHORE) & s.is_('fort'), 1.1 + (yy - 200) * .17, 5)
     s.box(0, SHORE - 1, W, 1, 4.6, 'trim', rel=.4)
     for X in range(5, W, 11): s.put(X, SHORE - 2, 12.4, 'glow', room=QUAY, dark=5)
@@ -82,9 +85,9 @@ def bridge(s, place):
             for y in range(int(top), foot):
                 for i in range(leg): s.put(x0 + i, y, 8.2 - 1.6 * i, 'bridge', 1.4 * (i / max(1, leg - 1) * 2 - 1), .6)
         for y, h in beams: s.box(int(cx - (leg * 2 + gap) / 2) + leg, y, gap, h, 7., 'bridge', rel=.5); s.box(int(cx - (leg * 2 + gap) / 2) + leg, y + h, gap, 1, 3.4, 'bridge')
-        s.box(int(cx - (leg * 2 + gap) / 2), int(top) - 1, leg * 2 + gap, 1, 11.4, 'snow', rel=.8); place['beacons'].append([round(cx), int(top) - 3])
+        s.box(int(cx - (leg * 2 + gap) / 2), int(top) - 1, leg * 2 + gap, 1, 11.4 if winter() else 7.6, 'snow' if winter() else 'trim', rel=.8); place['beacons'].append([round(cx), int(top) - 3])
     tower(near[0], near[1], SHORE + 3, 3, 6, ((161, 3), (178, 2), (201, 3))); tower(far[0], far[1], SHORE, 2, 4, ((183, 2), (194, 1), (206, 1)))
-    s.box(366, SHORE + 1, 22, 3, 5., 'trim', rel=.4); s.box(366, SHORE, 22, 1, 11., 'snow', rel=.7)
+    s.box(366, SHORE + 1, 22, 3, 5., 'trim', rel=.4); s.box(366, SHORE, 22, 1, 11. if winter() else 5.8, 'snow' if winter() else 'trim', rel=.7)
 
 
 def masonry(s, x0, x1, y0, y1, tone, seed, mat='stone', high=2, turn=0., long=(3, 8)):
@@ -106,12 +109,14 @@ def fortress(s, place):
 
     def merlons(x, y, w, turn=0.):      # battlements with snow on every tooth
         for i in range(w):
-            if i % 4 < 3: s.box(x + i, y - 3, 1, 3, 6.6, 'fort', turn); s.put(x + i, y - 4, 11.8, 'snow', turn, .8)
+            if i % 4 < 3:
+                s.box(x + i, y - 3, 1, 3, 6.6, 'fort', turn)
+                if winter(): s.put(x + i, y - 4, 11.8, 'snow', turn, .8)
 
     def tower(cx, top, base, half, seed, light=5.2):
         for y in range(top - 3, top + 2):      # one looks down on its platform
             for i in range(-half, half + 1):
-                if (i / (half + .5)) ** 2 + ((y - top + 1) / 2.6) ** 2 < 1: s.put(cx + i, y, 9.6, 'snow', 0, .5)
+                if (i / (half + .5)) ** 2 + ((y - top + 1) / 2.6) ** 2 < 1: s.put(cx + i, y, 9.6 if winter() else 8.2, 'snow' if winter() else 'fort', 0, .5)
         r = np.random.default_rng(seed); tint = {}
         for i in range(-half, half + 1):
             u = i / (half + .6); round_ = math.sqrt(1 - u * u); arc = math.asin(u) * half
@@ -141,6 +146,9 @@ def fortress(s, place):
 def slope(s):
     """Trees between the terrace and the sea. Behind the halls only their tips are seen."""
     grove(s, lambda x: curve([(0, 262), (250, 268), (300, 300), (345, 312), (400, 316), (440, 306), (512, 296), (960, 300)], x), lambda x: curve([(0, 372), (289, 352), (390, 330), (461, 314), (512, 302), (960, 300)], x), -6, 516, 5)
+    if not winter():      # the Judas trees of April down the slope, green or gold later
+        for x, base, h, r, q in ((70, 300, 44, 22, 3), (150, 292, 40, 20, 11), (236, 304, 42, 22, 5), (282, 318, 34, 17, 9)):
+            s.layer = layer(K / (base - RIM)); erguvan(s, x, base, h, r, q)
 
 
 def behind_the_halls(s):
