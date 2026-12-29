@@ -13,7 +13,7 @@ import re
 import struct
 import sys
 
-VERSION = '0.1.0'
+VERSION = '1.0.0'
 SCENE_PARTS = ('palette', 'almanac', 'stars', 'shaders', 'life', 'core')
 ART_W, ART_H = 960, 1260 * 4      # the four seasons, one under the other: winter, spring, summer, autumn
 

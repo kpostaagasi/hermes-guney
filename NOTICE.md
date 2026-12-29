@@ -69,3 +69,20 @@ Files that contain code from hermes-snowdrift:
 
 - `src/page/stage.js`: the snow drift on the message box (mounds, settling, powder, brushing, waves, the snowball, shedding and the drift shaders) follows hermes-snowdrift.
 - `src/page/plugin.src.js`: parts of the CSS (cleared surfaces, the veil, the composer fill and the busy glow) follow hermes-snowdrift.
+
+
+## OpenStreetMap
+
+The footpaths, lawns and plaza of the South Campus square in `src/draw/square.py` follow map data
+© OpenStreetMap contributors, available under the Open Database License (ODbL) 1.0 (https://www.openstreetmap.org/copyright).
+They were used to measure the real plan of the square; the pixels themselves are original work.
+
+## Yale Bright Star Catalogue
+
+`src/scene/stars.js` holds positions and magnitudes from the Yale Bright Star Catalogue (5th Revised Edition),
+public domain, mirrored at http://tdc-www.harvard.edu/catalogs/bsc5.dat.gz (about 800 stars brighter than magnitude 4.6).
+
+## Photographs
+
+Photographs of the campus were consulted while drawing for proportions and facts only. None are copied, traced or shipped,
+and no logo or wordmark of Boğaziçi University appears in the theme.
