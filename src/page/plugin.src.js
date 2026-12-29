@@ -3,11 +3,10 @@
  *
  * One theme, light and dark. The hour, the sun and the moon are Istanbul's, wherever the desk stands.
  * What moves in the picture follows what Hermes and the machine it runs on are doing:
- *   - each lamp on the square is a subagent at work;
- *   - the windows brighten while Hermes answers, and the cat looks up while a card waits for an answer;
- *   - each message you send walks a few steps further across the square;
- *   - the wind and the cloud follow the weather of the hour, the tea glass follows Claude's five hour window,
- *     and the traffic on the bridge follows the processor of the machine Hermes runs on.
+ *   - each running subagent lights a room in Hamlin Hall, and the hall under the clock brightens while Hermes answers;
+ *   - the cat on the bench gets up and looks at you while an approval or a question waits;
+ *   - each message you send is a letter somebody carries across the square, and the footprints stay in the snow;
+ *   - the tea is what is left of Claude for the next hours, the traffic on the bridge the processor of the machine Hermes runs on.
  * Snow settles on the message box. Brush it, or press and hold for a snowball.
  *
  * The whole picture is drawn by code, cell by cell, on a small raster and then enlarged by a whole
@@ -39,7 +38,7 @@ const PLACE = @@PLACE@@
 /* ═════════════════════════ Hermes ═════════════════════════ */
 const T = `:root:is([data-hermes-theme="${NAME}"], [data-hermes-theme^="${NAME}-accent-"])`
 const mine = name => name === NAME || name.startsWith(`${NAME}-accent-`)
-const root = document.documentElement
+const root = document.documentElement, dark = () => root.classList.contains('dark')
 const SURFACE = '[data-slot="composer-surface"]', DOCK = '[data-slot="composer-dock"]', TRAY = '[data-slot="composer-status-stack"] > div', FIELD = '[data-slot="composer-rich-input"]'
 const BARE = '[data-slot="aui_intro"], [data-chat-empty-host]', SAID = '[data-slot="aui_turn-pair"], [data-slot="aui_message-group"], [data-slot="aui_user-message-root"], [data-slot="aui_assistant-message-root"], [data-slot="aui_system-message-root"]'
 
@@ -90,7 +89,7 @@ function words() {
 let lastLines = null
 function lines() {
   let l = Infinity, r = -Infinity
-  for (const el of document.querySelectorAll(`${SAID}, ${SURFACE}`)) {
+  for (const el of [...document.querySelectorAll(SURFACE), ...[...document.querySelectorAll(SAID)].slice(-12)]) {      // the last few will do: all of them stand in one column
     if (!el.offsetWidth || !el.checkVisibility?.({ visibilityProperty: true })) continue
     const q = el.getBoundingClientRect(); if (q.width < 80 || q.bottom < 0 || q.top > innerHeight) continue
     l = Math.min(l, q.left); r = Math.max(r, q.right)
@@ -141,22 +140,21 @@ function parseJson(text, key) {
   }
   return null
 }
-// What is left of Claude's current five hour window, 0..1, or null.
+// What is left of Claude for the next hours, 0..1, or null. Each account has a five hour window and a week. An account with a used up week
+// gives nothing more, so its window counts for no more than about six times what the week has left. Of several accounts the fullest one counts.
 function remaining5h(data) {
-  const providers = data?.providers
-  if (!providers || typeof providers !== 'object') return null
-  const names = Object.keys(providers)
-  const name = names.find(n => /anthropic|claude/i.test(n)) ?? names.find(n => /anthropic|claude/i.test(String(providers[n]?.label || '')))
-  if (!name) return null
-  const rec = providers[name]; if (!rec || rec.unavailable_reason) return null
-  const lists = [rec.windows, ...(Array.isArray(rec.accounts) ? rec.accounts.map(a => a?.windows) : [])]
-  for (const windows of lists) {
-    if (!Array.isArray(windows)) continue
-    const w = windows.find(w => /current session|5\s*h|5 hour|five/i.test(String(w?.label || '')))
-    const used = w ? Number(w.used_percent) : NaN
-    if (Number.isFinite(used)) return Math.max(0, Math.min(1, 1 - used / 100))
+  const providers = data?.providers; if (!providers || typeof providers !== 'object') return null
+  let best = null
+  for (const [name, rec] of Object.entries(providers)) {
+    if (!/^(anthropic|claude)/i.test(name) || !rec || rec.unavailable_reason) continue
+    for (const windows of [rec.windows, ...(Array.isArray(rec.accounts) ? rec.accounts.map(a => a?.windows) : [])]) {
+      if (!Array.isArray(windows)) continue
+      const left = what => { const w = windows.find(w => what.test(String(w?.label || ''))), used = w && w.used_percent != null ? Number(w.used_percent) : NaN; return Number.isFinite(used) ? Math.max(0, Math.min(1, 1 - used / 100)) : null }
+      const session = left(/current session|5\s*h|five/i), week = left(/^current week$|^weekly$|^week$/i)
+      if (session !== null) best = Math.max(best ?? 0, week === null ? session : Math.min(session, week * 6))
+    }
   }
-  return null
+  return best === null ? null : Math.round(best * 100) / 100
 }
 
 function weather(ctx) {
@@ -165,7 +163,6 @@ function weather(ctx) {
   const test = readTest(), override = test.want
   let steps = 0
   const jot = text => { const line = `${(performance.now() / 1000).toFixed(1)}s ${text}`; journal.push(line); if (journal.length > 60) journal.splice(20, 1); try { (window.LOG ||= []).push(line) } catch {} }
-  const dark = () => root.classList.contains('dark')
   const atomSub = (atom, fn) => { try { if (!atom?.subscribe) return () => {}; const undo = atom.subscribe(fn); return typeof undo === 'function' ? undo : () => {} } catch { return () => {} } }
 
   /* Every signal fails quietly: no signal, no change. */
@@ -425,7 +422,7 @@ ${T}[data-guney-busy] ${SURFACE} {
 const THEME = {
   name: NAME,
   label: 'Güney',
-  description: 'Boğaziçi University\'s South Campus at your own hour. The lamps are subagents, the windows Hermes at work, the cat a question, the wind the weather of the day.',
+  description: 'Boğaziçi University\'s South Campus at your own hour. Lit rooms are subagents, the hall under the clock is Hermes at work, the cat gets up when you are asked something.',
   colors: {
     background: '#eef4fa', foreground: '#14233a', card: '#ffffff', cardForeground: '#14233a', muted: '#dce8f4', mutedForeground: '#465a78',
     popover: '#ffffff', popoverForeground: '#14233a', primary: '#1b5fae', primaryForeground: '#ffffff', secondary: '#dce8f4', secondaryForeground: '#14233a',

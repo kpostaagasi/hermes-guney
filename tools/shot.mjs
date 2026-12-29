@@ -7,6 +7,7 @@
 //     --at <ISO time>       replace the clock, e.g. 2026-12-29T20:30:00+03:00
 //     --want '<json>'       extra signals, e.g. '{"work":1,"subs":2}'
 //     --size 1440x900       window size
+//     --dpr 2               device pixels per CSS pixel (default 1)
 //     --wait 3              seconds to wait after the scene stands
 //     --out-dir <dir>       where the four pictures go (default .)
 //
@@ -89,7 +90,7 @@ async function shoot(m, c, file) {
   if (at) url.searchParams.set('at', at)
   if (want) url.searchParams.set('want', want)
   events = []
-  await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false })
+  await call('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: Number(opt('dpr', '1')), mobile: false })
   await call('Page.navigate', { url: url.toString() })
   let log = ''
   for (let i = 0; i < 120; i++) {

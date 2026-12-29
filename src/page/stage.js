@@ -24,6 +24,7 @@ function guneyStage_(env, undo) {
     if (!m || typeof m !== 'object') return
     if (m.grid) {
       grid = m.grid; cellPx = grid[4] / (window.devicePixelRatio || 1); dirty = true
+      const c = back?.firstElementChild; if (c) { c.style.width = grid[0] * cellPx + 'px'; c.style.height = grid[1] * cellPx + 'px' }      // a whole number of screen pixels to a cell, or some rows come out wider than others
       if (!stood) { stood = true; requestAnimationFrame(() => requestAnimationFrame(() => { if (back) back.style.opacity = '' })); env.heard?.({ stands: true }) }
       tellSky()
     }
@@ -38,8 +39,8 @@ function guneyStage_(env, undo) {
     let memory = null; try { memory = env.store.get('guney-keep', null) } catch {}
     const dpr = window.devicePixelRatio || 1
     const cfg = { place: PLACE, fps: SNOW.fps, sceneFps: SNOW.sceneFps, still: !!env.still || calm.matches, shift: 0, cell: dpr, memory }
-    back = document.createElement('div'); back.className = 'guney-scene'; back.setAttribute('aria-hidden', 'true'); back.style.cssText = 'position:fixed;inset:0;z-index:-1;pointer-events:none;opacity:0' + (env.again ? ';transition:opacity .9s ease-out' : '')      // an empty canvas is black, so it is shown once something stands on it
-    const sheet = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;inset:0;width:100%;height:100%'; back.replaceChildren(c); return c }
+    back = document.createElement('div'); back.className = 'guney-scene'; back.setAttribute('aria-hidden', 'true'); back.style.cssText = 'position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:0' + (env.again ? ';transition:opacity .9s ease-out' : '')      // an empty canvas is black, so it is shown once something stands on it
+    const sheet = () => { const c = document.createElement('canvas'); c.style.cssText = 'position:absolute;left:0;top:0;image-rendering:pixelated'; back.replaceChildren(c); return c }
     worker = await hire()
     if (worker && !gone) {
       const art = await draw(), off = sheet().transferControlToOffscreen()
