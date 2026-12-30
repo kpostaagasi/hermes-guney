@@ -4,7 +4,7 @@ A living pixel-art theme for [Hermes Desktop](https://hermes-agent.nousresearch.
 
 ![Güney at night: the South Campus, the bridge, lit windows and a cat on a bench](media/guney-night.gif)
 
-The scene is drawn cell by cell and lit by the real clock of Istanbul. The sun, the moon and the stars are calculated for the campus's coordinates; the rest is a quiet day in Ortaköy, some of it shaped by what Hermes is doing.
+The scene is drawn cell by cell and lit by the real clock of Istanbul. The sun, the moon and the stars are calculated for the campus's coordinates; the rest is a quiet day above the Bosphorus, some of it shaped by what Hermes is doing.
 
 ## What the picture tells
 
@@ -19,7 +19,7 @@ The scene is drawn cell by cell and lit by the real clock of Istanbul. The sun, 
 | Footprints on the path | A message has just left your side. |
 | The ferry, the walkers, the weather | Time passing. Wind, cloud and snow follow a small local cycle, not a network call. |
 | Christmas tree and fireworks, 31 December to 10 January | New Year in the middle of the square. |
-| Wisteria on the porch, Judas trees, daisies, leaf piles, snow | The month of the year. |
+| Judas trees and tulips, daisies, fallen leaves, snow | The month of the year. |
 
 Nothing in the scene is a button. The middle of the picture stays quiet because your greeting and your message box live there. After a few quiet minutes with no other window in front, the scene rests, and wakes when something happens.
 
